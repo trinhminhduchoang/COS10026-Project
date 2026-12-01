@@ -8,25 +8,56 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 }
 
 
-$jobReference  = isset($_POST['jobReference']) ? strtoupper(trim($_POST['jobReference'])) : '';
-$firstName     = isset($_POST['firstName']) ? trim($_POST['firstName']) : '';
-$lastName      = isset($_POST['lastName']) ? trim($_POST['lastName']) : '';
-$dateOfBirth   = isset($_POST['dateOfBirth']) ? trim($_POST['dateOfBirth']) : '';
-$gender        = isset($_POST['gender']) ? trim($_POST['gender']) : '';
-$streetAddress = isset($_POST['streetAddress']) ? trim($_POST['streetAddress']) : '';
-$suburb        = isset($_POST['suburb']) ? trim($_POST['suburb']) : '';
-$state         = isset($_POST['state']) ? trim($_POST['state']) : '';
-$postcode      = isset($_POST['postcode']) ? trim($_POST['postcode']) : '';
-$email         = isset($_POST['email']) ? trim($_POST['email']) : '';
-$phone         = isset($_POST['phone']) ? trim($_POST['phone']) : '';
-$otherSkills   = isset($_POST['otherSkills']) ? trim($_POST['otherSkills']) : '';
+$readPostString = function ($key) {
+    return isset($_POST[$key]) && is_string($_POST[$key])
+        ? stripslashes(trim($_POST[$key]))
+        : '';
+};
 
-
-$skillsArr = (isset($_POST['skills']) && is_array($_POST['skills'])) ? $_POST['skills'] : [];
-$skillsStr = implode(", ", array_map('trim', $skillsArr));
+$jobReference  = strtoupper($readPostString('jobReference'));
+$firstName     = $readPostString('firstName');
+$lastName      = $readPostString('lastName');
+$dateOfBirth   = $readPostString('dateOfBirth');
+$gender        = $readPostString('gender');
+$streetAddress = $readPostString('streetAddress');
+$suburb        = $readPostString('suburb');
+$state         = $readPostString('state');
+$postcode      = $readPostString('postcode');
+$email         = $readPostString('email');
+$phone         = $readPostString('phone');
+$otherSkills   = $readPostString('otherSkills');
 
 
 $errors = [];
+$allowedSkills = [
+    'web-development',
+    'accessible-design',
+    'learning-design',
+    'user-research',
+    'content-writing',
+    'project-management'
+];
+$skillsArr = [];
+if (isset($_POST['skills'])) {
+    if (!is_array($_POST['skills'])) {
+        $errors[] = "Please select valid skills.";
+    } else {
+        foreach ($_POST['skills'] as $skill) {
+            if (!is_string($skill)) {
+                $errors[] = "Please select valid skills.";
+                continue;
+            }
+            $skill = stripslashes(trim($skill));
+            if (!in_array($skill, $allowedSkills, true)) {
+                $errors[] = "Please select valid skills.";
+                continue;
+            }
+            $skillsArr[] = $skill;
+        }
+        $skillsArr = array_values(array_unique($skillsArr));
+    }
+}
+
 $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
 
 if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
@@ -114,16 +145,17 @@ if (!empty($errors)) {
 $sql = "INSERT INTO eoi (
             job_reference, first_name, last_name, dob, gender,
             street, suburb, state, postcode, email, phone,
-            skills, other_skills, cv_path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            other_skills, cv_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
     die("Database prepare error: " . htmlspecialchars($conn->error));
 }
 
+$conn->begin_transaction();
 $stmt->bind_param(
-    "ssssssssssssss",
+    "sssssssssssss",
     $jobReference,
     $firstName,
     $lastName,
@@ -135,13 +167,34 @@ $stmt->bind_param(
     $postcode,
     $email,
     $phone,
-    $skillsStr,
     $otherSkills,
     $cvPath
 );
 
-if ($stmt->execute()) {
-    $eoiNumber = $stmt->insert_id;
+if (!$stmt->execute()) {
+    $conn->rollback();
+    die("Database insert error: " . htmlspecialchars($stmt->error));
+}
+
+$eoiNumber = $stmt->insert_id;
+$skillStmt = $conn->prepare(
+    "INSERT INTO eoi_skills (EOInumber, skill_id)
+     SELECT ?, skill_id FROM skills WHERE skill_code = ?"
+);
+if (!$skillStmt) {
+    $conn->rollback();
+    die("Database prepare error: " . htmlspecialchars($conn->error));
+}
+
+foreach ($skillsArr as $skillCode) {
+    $skillStmt->bind_param("is", $eoiNumber, $skillCode);
+    if (!$skillStmt->execute()) {
+        $conn->rollback();
+        die("Database skill insert error: " . htmlspecialchars($skillStmt->error));
+    }
+}
+
+if ($conn->commit()) {
     echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Application Submitted Successfully!</h2>";
     echo "<p>Thank you, <strong>" . htmlspecialchars($firstName . " " . $lastName) . "</strong>.</p>";
@@ -149,8 +202,10 @@ if ($stmt->execute()) {
     echo "<p><a href='index_en.php'>Return to Home</a> | <a href='manage.php'>Manage Applications</a></p>";
     echo "</body></html>";
 } else {
-    echo "Database insert error: " . htmlspecialchars($stmt->error);
+    $conn->rollback();
+    echo "Database commit error: " . htmlspecialchars($conn->error);
 }
 
+$skillStmt->close();
 $stmt->close();
 $conn->close();
