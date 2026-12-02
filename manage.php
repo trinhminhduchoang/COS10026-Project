@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once "settings.php";
+require_once "security.php";
 
 // Kiểm tra đăng nhập
 if (!isset($_SESSION['user_id'])) {
@@ -10,6 +11,9 @@ if (!isset($_SESSION['user_id'])) {
 
 // Kiểm tra quyền manager từ database
 $roleStmt = $conn->prepare("SELECT role FROM users WHERE id = ?");
+if (!$roleStmt) {
+    die("Unable to verify your account.");
+}
 $roleStmt->bind_param("i", $_SESSION['user_id']);
 $roleStmt->execute();
 $roleRes = $roleStmt->get_result()->fetch_assoc();
@@ -21,6 +25,10 @@ if (!$roleRes || $roleRes['role'] !== 'manager') {
 
 // 1. Cập nhật trạng thái (New / Current / Final)
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'update_status') {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        die("Invalid or expired security token.");
+    }
     $eoiId         = (int)($_POST['eoi_id'] ?? 0);
     $allowedStatus = ['New', 'Current', 'Final'];
     $newStatus     = in_array($_POST['status'] ?? '', $allowedStatus, true) ? $_POST['status'] : 'New';
@@ -37,8 +45,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'updat
 
 // 2. Xóa toàn bộ EOI theo Job Reference
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'delete_by_job') {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        die("Invalid or expired security token.");
+    }
     $delJobRef = strtoupper(trim($_POST['delete_job_ref'] ?? ''));
-    if ($delJobRef !== '') {
+    if (preg_match('/^[A-Za-z0-9]{5}$/', $delJobRef)) {
         $del = $conn->prepare("DELETE FROM eoi WHERE job_reference = ?");
         if ($del) {
             $del->bind_param("s", $delJobRef);
@@ -79,6 +91,9 @@ if ($filterName !== '') {
 $sql .= " GROUP BY e.EOInumber ORDER BY e.EOInumber DESC";
 
 $stmt = $conn->prepare($sql);
+if (!$stmt) {
+    die("Unable to load applications.");
+}
 if (!empty($params)) {
     $stmt->bind_param($types, ...$params);
 }
@@ -125,6 +140,7 @@ $result = $stmt->get_result();
 
         <form class="inline" method="POST" action="manage.php" onsubmit="return confirm('Delete all applications for this Job Reference?');">
             <input type="hidden" name="action" value="delete_by_job">
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
             <input type="text" name="delete_job_ref" placeholder="Job Ref to delete" maxlength="5" required>
             <button type="submit" class="danger">Delete by Job Ref</button>
         </form>
@@ -170,6 +186,7 @@ $result = $stmt->get_result();
                             <form class="inline" method="POST" action="manage.php">
                                 <input type="hidden" name="action" value="update_status">
                                 <input type="hidden" name="eoi_id" value="<?php echo (int)$row['EOInumber']; ?>">
+                                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
                                 <select name="status">
                                     <?php foreach (['New', 'Current', 'Final'] as $st): ?>
                                         <option value="<?php echo $st; ?>" <?php echo ($row['status'] === $st) ? 'selected' : ''; ?>>

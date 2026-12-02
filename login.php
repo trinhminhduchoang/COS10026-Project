@@ -1,9 +1,14 @@
 <?php
 session_start();
 require_once "settings.php";
+require_once "security.php";
 
 // Nếu khách bấm "Continue to Home Page"
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['continue_guest'])) {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        die("Invalid or expired security token.");
+    }
     unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['role']);
     $_SESSION['guest_mode'] = true;
     header("Location: index_en.php");
@@ -19,6 +24,10 @@ if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'manager') {
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        die("Invalid or expired security token.");
+    }
     $user = trim($_POST['username'] ?? '');
     $pass = $_POST['password'] ?? '';
 
@@ -29,7 +38,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
         $stmt = $conn->prepare($sql);
 
         if (!$stmt) {
-            $error = "Database error: " . htmlspecialchars($conn->error);
+            $error = "Login is temporarily unavailable. Please try again.";
         } else {
             $stmt->bind_param("ss", $user, $user);
             $stmt->execute();
@@ -53,7 +62,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
                     exit();
                 }
             } else {
-                $error = "Admin account not found.";
+                $error = "Login is temporarily unavailable. Please try again.";
             }
 
             $stmt->close();
@@ -134,6 +143,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
             <?php endif; ?>
 
             <form method="post" action="login.php">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
                 <div class="field-group">
                     <label for="username">Admin Username or Email</label>
                     <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($user ?? ''); ?>" autocomplete="username" required>
@@ -150,6 +160,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
             </form>
 
             <form method="post" action="login.php" class="btn-row" style="margin-top: 12px;">
+                <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
                 <button type="submit" name="continue_guest" class="btn-guest" formnovalidate>Continue to Home Page</button>
             </form>
         </section>

@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once("settings.php");
+require_once("security.php");
 
 
 $error = "";
@@ -8,41 +9,63 @@ $success = "";
 
 // PHẢI CÓ ĐOẠN NÀY ĐỂ NHẬN DỮ LIỆU KHI NGƯỜI DÙNG BẤM NÚT SIGNUP
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $user = trim($_POST['username']);
-    $email = trim($_POST['email']);
-    $pass = $_POST['password'];
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        http_response_code(403);
+        die("Invalid or expired security token.");
+    }
+
+    $user = trim($_POST['username'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $pass = $_POST['password'] ?? '';
 
     // 1. Kiểm tra không để trống
-    if (empty($user) || empty($email) || empty($pass)) {
-        $error = "Please fill in the information";
+    if ($user === '' || $email === '' || $pass === '') {
+        $error = "Please fill in all information.";
     } 
     // 2. Kiểm tra điều kiện tên đăng nhập (3-16 ký tự, không chứa khoảng trắng hoặc ký tự đặc biệt)
     elseif (!preg_match('/^[a-zA-Z0-9]{3,16}$/', $user)) {
-        $error = "Usernames must be between 3 and 16 characters and must not contain spaces or special characters!";
+        $error = "Usernames must be between 3 and 16 characters and contain only letters and numbers.";
+    } 
+    // 3. Kiểm tra định dạng email
+    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Please enter a valid email address.";
+    } 
+    // 4. Kiểm tra độ dài mật khẩu
+    elseif (strlen($pass) < 8) {
+        $error = "Passwords must be at least 8 characters long.";
     } 
     else {
         // Kiểm tra xem tên đăng nhập hoặc email đã tồn tại chưa
         $sql = "SELECT id FROM users WHERE username = ? OR email = ?";
         $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $user, $email);
-        $stmt->execute();
-        $stmt->store_result();
-
-        if ($stmt->num_rows > 0) {
-            $error = "Username or email has already been used!";
+        if (!$stmt) {
+            $error = "An account could not be created right now. Please try again.";
         } else {
-            // Mã hóa mật khẩu bảo mật
-            $hashed_password = password_hash($pass, PASSWORD_DEFAULT);
+            $stmt->bind_param("ss", $user, $email);
+            $stmt->execute();
+            $stmt->store_result();
 
-            $insert_sql = "INSERT INTO users (username, email, password) VALUES (?, ?, ?)";
-            $insert_stmt = $conn->prepare($insert_sql);
-            $insert_stmt->bind_param("sss", $user, $email, $hashed_password);
-
-            if ($insert_stmt->execute()) {
-                $success = "Signed up successfully <a href='login.php'>Login now</a>";
+            if ($stmt->num_rows > 0) {
+                $error = "Username or email has already been used.";
             } else {
-                $error = "An error has occured, please try again.";
+                // Mã hóa mật khẩu bảo mật
+                $hashed_password = password_hash($pass, PASSWORD_DEFAULT);
+
+                $insert_sql = "INSERT INTO users (username, email, password) VALUES (?, ?, ?)";
+                $insert_stmt = $conn->prepare($insert_sql);
+                if (!$insert_stmt) {
+                    $error = "An account could not be created right now. Please try again.";
+                } else {
+                    $insert_stmt->bind_param("sss", $user, $email, $hashed_password);
+                    if ($insert_stmt->execute()) {
+                        $success = "Signed up successfully <a href='login.php'>Login now</a>";
+                    } else {
+                        $error = "An account could not be created right now. Please try again.";
+                    }
+                    $insert_stmt->close();
+                }
             }
+            $stmt->close();
         }
     }
 }
@@ -89,6 +112,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 <label>Password</label>
                 <input type="password" name="password" required>
             </div>
+            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
             <button type="submit" class="btn-submit">Signup</button>
         </form>
         

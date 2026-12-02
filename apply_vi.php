@@ -5,6 +5,7 @@ if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     exit();
 }
 $active_page = 'apply';
+require_once 'security.php';
 include 'header_vi.inc';
 ?>
   <main id="main" class="page-main">
@@ -13,7 +14,8 @@ include 'header_vi.inc';
       <h1>Hãy chia sẻ đôi điều về bạn.</h1>
        <p>Điền các mục bắt buộc và nhập mã tham chiếu công việc từ <a href="jobs_vi.php">các vị trí đang tuyển</a>. Bạn có thể chọn tất cả kỹ năng phù hợp.</p>
     </header>
-    <form class="application-form" action="https://mercury.swin.edu.au/it000000/formtest.php" method="post" enctype="multipart/form-data">
+    <form class="application-form" action="process_eoi.php" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
       <fieldset class="form-section glass-panel">
         <legend>Vị trí ứng tuyển và thông tin liên hệ</legend>
         <div class="form-grid">
@@ -224,6 +226,7 @@ include 'header_vi.inc';
       </fieldset>
       <button class="button button-primary submit-button" type="submit">Gửi hồ sơ ứng tuyển</button>
     </form>
+    <p><strong>English-only fields:</strong> Please enter names and addresses using English letters. Server-side validation is applied before submission.</p>
   </main>
 
 <?php
