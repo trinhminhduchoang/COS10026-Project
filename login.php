@@ -1,36 +1,62 @@
 2<?php
 session_start();
-require_once("settings.php");
+require_once "settings.php";
 
+// Nếu khách bấm "Continue to Home Page"
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['continue_guest'])) {
+    unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['role']);
+    $_SESSION['guest_mode'] = true;
+    header("Location: index_en.php");
+    exit();
+}
+
+// Nếu đã đăng nhập đúng quyền manager thì vào thẳng manage.php
+if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'manager') {
+    header("Location: manage.php");
+    exit();
+}
 
 $error = "";
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $user = trim($_POST['username']);
-    $pass = $_POST['password'];
-    if (empty($user) || empty($pass)) {
-        $error = "Please enter a username and password.";
-    } else {
-        $sql = "SELECT id, username, password FROM users WHERE username = ? OR email = ?";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $user, $user);
-        $stmt->execute();
-        $result = $stmt->get_result();
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
+    $user = trim($_POST['username'] ?? '');
+    $pass = $_POST['password'] ?? '';
 
-        if ($result->num_rows == 1) {
-            $row = $result->fetch_assoc();
-            
-            if (password_verify($pass, $row['password'])) {
-                
-                $_SESSION['user_id'] = $row['id'];
-                $_SESSION['username'] = $row['username'];
-                header("Location:index_en.php");
-                exit();
-            } else {
-                $error = "Invalid password. Please try again.";
-            }
+    if ($user === '' || $pass === '') {
+        $error = "Please enter both admin username/email and password.";
+    } else {
+        $sql = "SELECT id, username, password, role FROM users WHERE username = ? OR email = ? LIMIT 1";
+        $stmt = $conn->prepare($sql);
+
+        if (!$stmt) {
+            $error = "Database error: " . htmlspecialchars($conn->error);
         } else {
-            $error = "Invalid username or email. Please try again.";
+            $stmt->bind_param("ss", $user, $user);
+            $stmt->execute();
+            $result = $stmt->get_result();
+
+            if ($result && $result->num_rows === 1) {
+                $row = $result->fetch_assoc();
+
+                if (!password_verify($pass, $row['password'])) {
+                    $error = "Invalid password. Please try again.";
+                } elseif ($row['role'] !== 'manager') {
+                    $error = "This login portal is restricted to Admin (manager) accounts only.";
+                } else {
+                    session_regenerate_id(true);
+                    unset($_SESSION['guest_mode']);
+                    $_SESSION['user_id']  = (int)$row['id'];
+                    $_SESSION['username'] = $row['username'];
+                    $_SESSION['role']     = $row['role'];
+
+                    header("Location: manage.php");
+                    exit();
+                }
+            } else {
+                $error = "Admin account not found.";
+            }
+
+            $stmt->close();
         }
     }
 }
@@ -97,26 +123,36 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     </style>
 </head>
 <body>
-    <div class="auth-card">
-        <h2>Account Login</h2>
-        
-        <?php if (!empty($error)) echo "<div class='error'>$error</div>"; ?>
-        
-        <form action="login.php" method="POST">
-            <div class="form-group">
-                <label>Username or Email</label>
-                <input type="text" name="username" required>
-            </div>
-            <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" required>
-            </div>
-            <button type="submit" class="btn-submit">Login</button>
-        </form>
-        
-        <div class="link-text">
-            No account? <a href="signup.php">Sign up now</a>
-        </div>
-    </div>
+    <main id="main" class="page-main">
+        <section class="admin-login-wrap glass-panel">
+            <p class="eyebrow">Administration Portal</p>
+            <h1>Admin Sign In</h1>
+            <p class="desc">Sign in with a manager account to manage EOI applications, or continue as a guest to browse the website.</p>
+
+            <?php if ($error !== ""): ?>
+                <div class="alert-error" role="alert"><?php echo htmlspecialchars($error); ?></div>
+            <?php endif; ?>
+
+            <form method="post" action="login.php">
+                <div class="field-group">
+                    <label for="username">Admin Username or Email</label>
+                    <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($user ?? ''); ?>" autocomplete="username" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+
+                <div class="btn-row">
+                    <button type="submit" name="admin_login" class="button button-primary">Sign In as Admin</button>
+                </div>
+            </form>
+
+            <form method="post" action="login.php" class="btn-row" style="margin-top: 12px;">
+                <button type="submit" name="continue_guest" class="btn-guest" formnovalidate>Continue to Home Page</button>
+            </form>
+        </section>
+    </main>
 </body>
 </html>

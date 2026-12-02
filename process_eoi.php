@@ -14,23 +14,24 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit();
 }
 
+$readPostString = function ($key) {
+    return isset($_POST[$key]) && is_string($_POST[$key])
+        ? stripslashes(trim($_POST[$key]))
+        : '';
+};
 
-$jobReference  = isset($_POST['jobReference']) ? strtoupper(trim($_POST['jobReference'])) : '';
-$firstName     = isset($_POST['firstName']) ? trim($_POST['firstName']) : '';
-$lastName      = isset($_POST['lastName']) ? trim($_POST['lastName']) : '';
-$dateOfBirth   = isset($_POST['dateOfBirth']) ? trim($_POST['dateOfBirth']) : '';
-$gender        = isset($_POST['gender']) ? trim($_POST['gender']) : '';
-$streetAddress = isset($_POST['streetAddress']) ? trim($_POST['streetAddress']) : '';
-$suburb        = isset($_POST['suburb']) ? trim($_POST['suburb']) : '';
-$state         = isset($_POST['state']) ? trim($_POST['state']) : '';
-$postcode      = isset($_POST['postcode']) ? trim($_POST['postcode']) : '';
-$email         = isset($_POST['email']) ? trim($_POST['email']) : '';
-$phone         = isset($_POST['phone']) ? trim($_POST['phone']) : '';
-$otherSkills   = isset($_POST['otherSkills']) ? trim($_POST['otherSkills']) : '';
-
-
-$skillsArr = (isset($_POST['skills']) && is_array($_POST['skills'])) ? $_POST['skills'] : [];
-$skillsStr = implode(", ", array_map('trim', $skillsArr));
+$jobReference  = strtoupper($readPostString('jobReference'));
+$firstName     = $readPostString('firstName');
+$lastName      = $readPostString('lastName');
+$dateOfBirth   = $readPostString('dateOfBirth');
+$gender        = $readPostString('gender');
+$streetAddress = $readPostString('streetAddress');
+$suburb        = $readPostString('suburb');
+$state         = $readPostString('state');
+$postcode      = $readPostString('postcode');
+$email         = $readPostString('email');
+$phone         = $readPostString('phone');
+$otherSkills   = $readPostString('otherSkills');
 
 
 $errors = [];
@@ -38,6 +39,19 @@ $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
 
 if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
     $errors[] = "Job reference must be exactly 5 alphanumeric characters.";
+} else {
+    $jobCheck = $conn->prepare("SELECT job_reference FROM jobs WHERE job_reference = ? AND is_active = 1 LIMIT 1");
+    if (!$jobCheck) {
+        $errors[] = "Unable to verify job reference at the moment.";
+    } else {
+        $jobCheck->bind_param("s", $jobReference);
+        $jobCheck->execute();
+        $jobCheck->store_result();
+        if ($jobCheck->num_rows === 0) {
+            $errors[] = "Application rejected: Job reference '{$jobReference}' does not exist or is no longer active. Please re-enter a valid reference code.";
+        }
+        $jobCheck->close();
+    }
 }
 if (preg_match("/\A[\p{L}][\p{L} .'-]{0,39}\z/u", $firstName) !== 1) {
     $errors['firstName'] = "Use 1 to 40 letters for your first name. Spaces, periods, hyphens, and apostrophes are okay.";
@@ -98,7 +112,6 @@ if (!preg_match('/^[0-9]{8,12}$/', $phone)) {
     $errors['phone'] = "Enter a phone number using 8 to 12 digits, with no spaces.";
 }
 
-
 $cvPath = null;
 if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     if ($_FILES['cv']['error'] === UPLOAD_ERR_OK) {
@@ -133,7 +146,6 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     }
 }
 
-
 if (!empty($errors)) {
     echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Please fix the following errors:</h2><ul>";
@@ -143,7 +155,6 @@ if (!empty($errors)) {
     echo "</ul><p><a href='javascript:history.back()'>← Go back and fix</a></p></body></html>";
     exit();
 }
-
 
 $sql = "INSERT INTO eoi (
             job_reference, first_name, last_name, dob, gender,
