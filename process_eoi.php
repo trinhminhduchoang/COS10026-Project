@@ -1,13 +1,6 @@
 <?php
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-require_once "security.php";
-
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit();
-}
+session_start();
+require_once "settings.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Location: apply_en.php");
@@ -33,8 +26,36 @@ $email         = $readPostString('email');
 $phone         = $readPostString('phone');
 $otherSkills   = $readPostString('otherSkills');
 
-
 $errors = [];
+$allowedSkills = [
+    'web-development',
+    'accessible-design',
+    'learning-design',
+    'user-research',
+    'content-writing',
+    'project-management'
+];
+$skillsArr = [];
+if (isset($_POST['skills'])) {
+    if (!is_array($_POST['skills'])) {
+        $errors[] = "Please select valid skills.";
+    } else {
+        foreach ($_POST['skills'] as $skill) {
+            if (!is_string($skill)) {
+                $errors[] = "Please select valid skills.";
+                continue;
+            }
+            $skill = stripslashes(trim($skill));
+            if (!in_array($skill, $allowedSkills, true)) {
+                $errors[] = "Please select valid skills.";
+                continue;
+            }
+            $skillsArr[] = $skill;
+        }
+        $skillsArr = array_values(array_unique($skillsArr));
+    }
+}
+
 $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
 
 if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
@@ -53,63 +74,45 @@ if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
         $jobCheck->close();
     }
 }
-if (preg_match("/\A[\p{L}][\p{L} .'-]{0,39}\z/u", $firstName) !== 1) {
-    $errors['firstName'] = "Use 1 to 40 letters for your first name. Spaces, periods, hyphens, and apostrophes are okay.";
+if (!preg_match('/^[A-Za-z]{1,20}$/', $firstName)) {
+    $errors[] = "First name must contain 1 to 20 letters only.";
 }
-if (preg_match("/\A[\p{L}][\p{L} .'-]{0,39}\z/u", $lastName) !== 1) {
-    $errors['lastName'] = "Use 1 to 40 letters for your last name. Spaces, periods, hyphens, and apostrophes are okay.";
+if (!preg_match('/^[A-Za-z]{1,20}$/', $lastName)) {
+    $errors[] = "Last name must contain 1 to 20 letters only.";
 }
-
-$dob = DateTimeImmutable::createFromFormat('!Y-m-d', $dateOfBirth);
-$dobErrors = DateTimeImmutable::getLastErrors();
-if (
-    $dateOfBirth === ''
-    || $dob === false
-    || ($dobErrors !== false && ($dobErrors['warning_count'] > 0 || $dobErrors['error_count'] > 0))
-    || ($dob !== false && $dob->format('Y-m-d') !== $dateOfBirth)
-) {
-    $errors['dateOfBirth'] = "Enter a real date of birth.";
+if ($dateOfBirth === '') {
+    $errors[] = "Date of birth is required.";
 } else {
-    $today = new DateTimeImmutable('today');
-    $age = $dob->diff($today);
-    if ($dob > $today || $age->y < 15 || $age->y > 80) {
-        $errors['dateOfBirth'] = "You must be between 15 and 80 years old to apply.";
+    $dobObj = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
+    if (!$dobObj) {
+        $errors[] = "Invalid date of birth format.";
+    } else {
+        $age = $dobObj->diff(new DateTime())->y;
+        if ($age < 15 || $age > 80) {
+            $errors[] = "Applicant age must be between 15 and 80 years old.";
+        }
     }
 }
-
 if (!in_array($gender, ['female', 'male', 'prefer-not-to-say'], true)) {
-    $errors['gender'] = "Choose one of the options.";
+    $errors[] = "Please select a valid gender option.";
 }
-
-$textLength = static function (string $value): int {
-    $length = preg_match_all('/./us', $value);
-    return $length === false ? PHP_INT_MAX : $length;
-};
-
-foreach ([$streetAddress, $suburb, $otherSkills] as $textValue) {
-    if (preg_match('//u', $textValue) !== 1) {
-        $errors['otherSkills'] = "Some text could not be read. Please re-enter it.";
-        break;
-    }
+if ($streetAddress === '' || strlen($streetAddress) > 40) {
+    $errors[] = "Street address is required (max 40 characters).";
 }
-
-if ($streetAddress === '' || $textLength($streetAddress) > 80) {
-    $errors['streetAddress'] = "Enter your street address (up to 80 characters).";
-}
-if ($suburb === '' || $textLength($suburb) > 80) {
-    $errors['suburb'] = "Enter your suburb or town (up to 80 characters).";
+if ($suburb === '' || strlen($suburb) > 40) {
+    $errors[] = "Suburb/town is required (max 40 characters).";
 }
 if (!in_array($state, $validStates, true)) {
-    $errors['state'] = "Choose an Australian state or territory from the list.";
+    $errors[] = "Please select a valid Australian state or territory.";
 }
-if (!preg_match('/^[0-9]{4,6}$/', $postcode)) {
-    $errors['postcode'] = "Enter a postcode with 4 to 6 digits.";
+if (!preg_match('/^[0-9]{4}$/', $postcode)) {
+    $errors[] = "Postcode must be exactly 4 digits.";
 }
-if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors['email'] = "Enter an email address in the usual format, such as name@example.com.";
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors[] = "Please enter a valid email address.";
 }
 if (!preg_match('/^[0-9]{8,12}$/', $phone)) {
-    $errors['phone'] = "Enter a phone number using 8 to 12 digits, with no spaces.";
+    $errors[] = "Phone number must be 8 to 12 digits with no spaces.";
 }
 
 $cvPath = null;
@@ -120,25 +123,16 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
         if (!in_array($ext, $allowedExt, true)) {
             $errors[] = "CV file must be a PDF or image (JPG, PNG, WEBP).";
         } else {
-            $fileInfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = $fileInfo ? finfo_file($fileInfo, $file['tmp_name']) : false;
-            if ($fileInfo) {
-                finfo_close($fileInfo);
+            $uploadDir = "uploads/";
+            if (!is_dir($uploadDir)) {
+                mkdir($uploadDir, 0755, true);
             }
-
-            $mimeExtensions = [
-                'application/pdf' => 'pdf',
-                'image/jpeg' => 'jpg',
-                'image/png' => 'png',
-                'image/webp' => 'webp',
-            ];
-            if (!is_string($mimeType) || !isset($mimeExtensions[$mimeType])) {
-                $errors['cv'] = "Your CV must be a PDF, JPG, PNG, or WEBP file.";
+            $newFileName = uniqid("cv_", true) . "." . $ext;
+            $targetFile  = $uploadDir . $newFileName;
+            if (move_uploaded_file($_FILES['cv']['tmp_name'], $targetFile)) {
+                $cvPath = $targetFile;
             } else {
-                $upload = [
-                    'temporary_path' => $file['tmp_name'],
-                    'extension' => $mimeExtensions[$mimeType],
-                ];
+                $errors[] = "Failed to save uploaded CV file.";
             }
         }
     } else {
@@ -167,8 +161,9 @@ if (!$stmt) {
     die("Database prepare error: " . htmlspecialchars($conn->error));
 }
 
+$conn->begin_transaction();
 $stmt->bind_param(
-    "ssssssssssssss",
+    "sssssssssssss",
     $jobReference,
     $firstName,
     $lastName,
@@ -180,13 +175,34 @@ $stmt->bind_param(
     $postcode,
     $email,
     $phone,
-    $skillsStr,
     $otherSkills,
     $cvPath
 );
 
-if ($stmt->execute()) {
-    $eoiNumber = $stmt->insert_id;
+if (!$stmt->execute()) {
+    $conn->rollback();
+    die("Database insert error: " . htmlspecialchars($stmt->error));
+}
+
+$eoiNumber = $stmt->insert_id;
+$skillStmt = $conn->prepare(
+    "INSERT INTO eoi_skills (EOInumber, skill_id)
+     SELECT ?, skill_id FROM skills WHERE skill_code = ?"
+);
+if (!$skillStmt) {
+    $conn->rollback();
+    die("Database prepare error: " . htmlspecialchars($conn->error));
+}
+
+foreach ($skillsArr as $skillCode) {
+    $skillStmt->bind_param("is", $eoiNumber, $skillCode);
+    if (!$skillStmt->execute()) {
+        $conn->rollback();
+        die("Database skill insert error: " . htmlspecialchars($skillStmt->error));
+    }
+}
+
+if ($conn->commit()) {
     echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Application Submitted Successfully!</h2>";
     echo "<p>Thank you, <strong>" . htmlspecialchars($firstName . " " . $lastName) . "</strong>.</p>";
@@ -194,23 +210,10 @@ if ($stmt->execute()) {
     echo "<p><a href='index_en.php'>Return to Home</a> | <a href='manage.php'>Manage Applications</a></p>";
     echo "</body></html>";
 } else {
-    echo "Database insert error: " . htmlspecialchars($stmt->error);
+    $conn->rollback();
+    echo "Database commit error: " . htmlspecialchars($conn->error);
 }
 
+$skillStmt->close();
 $stmt->close();
 $conn->close();
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Application Submitted</title>
-</head>
-<body style="font-family: Arial, sans-serif; padding: 30px;">
-    <h2>Application Submitted Successfully!</h2>
-    <p>Thank you, <strong><?php echo htmlspecialchars($firstName . ' ' . $lastName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></strong>.</p>
-    <p>Your application number is: <strong>#<?php echo (int) $eoiNumber; ?></strong></p>
-    <p><a href="index.php">Return to Home</a></p>
-</body>
-</html>
-<?php exit(); ?>
