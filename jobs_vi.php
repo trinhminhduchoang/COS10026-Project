@@ -5,7 +5,78 @@ if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     exit();
 }
 $active_page = 'careers';
+require_once 'settings.php'; // [ADDED] Kết nối database
 include 'header_vi.inc';
+
+// [ADDED] Tìm kiếm việc làm từ MySQL (ưu tiên bản dịch locale 'vi', fallback sang 'en' nếu chưa có bản dịch vi)
+$searchQuery = isset($_GET['q']) ? trim($_GET['q']) : '';
+$jobsSql = "SELECT j.job_reference, j.salary_min, j.salary_max, j.salary_currency, j.salary_period,
+                   COALESCE(jtv.title, jte.title) AS title,
+                   COALESCE(jtv.success_heading, jte.success_heading) AS success_heading,
+                   COALESCE(jtv.success_description, jte.success_description) AS success_description,
+                   COALESCE(jtv.summary, jte.summary) AS summary,
+                   COALESCE(jtv.reports_to, jte.reports_to) AS reports_to,
+                   COALESCE(jtv.location, jte.location) AS location
+            FROM jobs j
+            JOIN job_translations jte ON j.job_reference = jte.job_reference AND jte.locale = 'en'
+            LEFT JOIN job_translations jtv ON j.job_reference = jtv.job_reference AND jtv.locale = 'vi'
+            WHERE j.is_active = 1";
+$jobParams = [];
+$jobTypes = '';
+
+if ($searchQuery !== '') {
+    $jobsSql .= " AND (j.job_reference LIKE ? OR COALESCE(jtv.title, jte.title) LIKE ? OR COALESCE(jtv.summary, jte.summary) LIKE ? OR COALESCE(jtv.location, jte.location) LIKE ?)";
+    $likeQ = '%' . $searchQuery . '%';
+    $jobParams = [$likeQ, $likeQ, $likeQ, $likeQ];
+    $jobTypes = 'ssss';
+}
+$jobsSql .= " ORDER BY j.job_reference ASC";
+
+$jobStmt = $conn->prepare($jobsSql);
+$jobsList = [];
+if ($jobStmt) {
+    if ($jobTypes !== '') {
+        $jobStmt->bind_param($jobTypes, ...$jobParams);
+    }
+    $jobStmt->execute();
+    $jobRes = $jobStmt->get_result();
+    while ($jRow = $jobRes->fetch_assoc()) {
+        $jobsList[] = $jRow;
+    }
+    $jobStmt->close();
+}
+
+// [ADDED] Tải responsibilities & requirements từ DB (fallback 'en' nếu chưa có 'vi')
+$respByJob = [];
+$respStmt = $conn->prepare("SELECT job_reference, locale, description FROM job_responsibilities WHERE locale IN ('vi', 'en') ORDER BY position ASC");
+if ($respStmt) {
+    $respStmt->execute();
+    $respRes = $respStmt->get_result();
+    $tempResp = [];
+    while ($rRow = $respRes->fetch_assoc()) {
+        $tempResp[$rRow['job_reference']][$rRow['locale']][] = $rRow['description'];
+    }
+    foreach ($tempResp as $refCode => $byLoc) {
+        $respByJob[$refCode] = $byLoc['vi'] ?? ($byLoc['en'] ?? []);
+    }
+    $respStmt->close();
+}
+
+$reqByJob = [];
+$reqStmt = $conn->prepare("SELECT job_reference, locale, requirement_type, description FROM job_requirements WHERE locale IN ('vi', 'en') ORDER BY position ASC");
+if ($reqStmt) {
+    $reqStmt->execute();
+    $reqRes = $reqStmt->get_result();
+    $tempReq = [];
+    while ($qRow = $reqRes->fetch_assoc()) {
+        $tempReq[$qRow['job_reference']][$qRow['locale']][$qRow['requirement_type']][] = $qRow['description'];
+    }
+    foreach ($tempReq as $refCode => $byLoc) {
+        $reqByJob[$refCode]['essential'] = $byLoc['vi']['essential'] ?? ($byLoc['en']['essential'] ?? []);
+        $reqByJob[$refCode]['preferable'] = $byLoc['vi']['preferable'] ?? ($byLoc['en']['preferable'] ?? []);
+    }
+    $reqStmt->close();
+}
 ?>
 
   <main id="main" class="page-main">
@@ -15,190 +86,86 @@ include 'header_vi.inc';
       <p>Gia nhập đội ngũ hợp tác xây dựng công cụ học tập số dễ tiếp cận cho giáo dục Việt Nam. Xem thông tin từng vị trí và sử dụng mã tham chiếu khi ứng tuyển.</p>
     </header>
 
+    <!-- [ADDED] Thanh tìm kiếm vị trí tuyển dụng từ database -->
+    <section class="section roles-section glass-panel blue-panel" aria-label="Tìm kiếm vị trí tuyển dụng" style="margin: 0 auto 28px; padding: 20px;">
+      <form class="search-form glass-panel" action="jobs_vi.php" method="get" role="search" style="max-width: 100%; margin: 0;">
+        <label for="jobs-vi-search">Tìm kiếm vị trí từ cơ sở dữ liệu</label>
+        <div class="search-controls">
+          <div class="search-input-wrapper">
+            <input id="jobs-vi-search" name="q" type="search" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Tìm theo tên vị trí, mã (VD: ED105) hoặc địa điểm...">
+          </div>
+          <button class="button button-dark" type="submit">Tìm kiếm</button>
+          <?php if ($searchQuery !== ''): ?>
+            <a class="button" href="jobs_vi.php">Đặt lại</a>
+          <?php endif; ?>
+        </div>
+      </form>
+    </section>
+
     <div class="job-list">
-      <article class="job-card glass-panel" aria-labelledby="job-dev-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Mã vị trí: <strong>ED105</strong></p>
-            <h2 id="job-dev-title">Lập trình viên Front-end</h2>
-          </div>
-          <a class="button button-primary" href="apply_vi.php">Ứng tuyển vị trí này</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>Kết quả mong đợi</h3>
-          <p>Người học sử dụng được các tính năng trên nhiều thiết bị và cùng công nghệ hỗ trợ; giáo viên có thể tập trung giảng dạy thay vì xử lý sự cố.</p>
-        </aside>
-        <p class="job-summary">Phát triển giao diện trực quan, dễ tiếp cận và tương thích nhiều kích thước màn hình cho sản phẩm học tập trực tuyến tại Việt Nam.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Mức lương</dt><dd>16.500–26.500 AUD/năm + phúc lợi</dd></div>
-          <div><dt>Báo cáo cho</dt><dd>Trưởng nhóm Kỹ thuật</dd></div>
-          <div><dt>Địa điểm</dt><dd>TP. Hồ Chí Minh · kết hợp tại văn phòng và từ xa</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Trách nhiệm chính</h3>
-          <ol>
-            <li>Phát triển và duy trì giao diện đáp ứng bằng HTML, CSS và JavaScript.</li>
-            <li>Phối hợp với nhà thiết kế và giáo viên để chuyển nhu cầu học tập thành trải nghiệm rõ ràng.</li>
-            <li>Rà soát mã nguồn, kiểm tra khả năng tiếp cận và cải thiện hiệu năng trên các trình duyệt được hỗ trợ.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Yêu cầu bắt buộc</h3>
-            <ul>
-              <li>Có kinh nghiệm xây dựng giao diện web bằng HTML ngữ nghĩa và CSS hiện đại.</li>
-              <li>Nắm được JavaScript và các mẫu tương tác dễ tiếp cận.</li>
-              <li>Giao tiếp tốt, phối hợp hiệu quả để giải quyết vấn đề.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Ưu tiên</h3>
-            <ul>
-              <li>Có kinh nghiệm với framework như React hoặc Vue.</li>
-              <li>Hiểu hướng dẫn tiếp cận WCAG và kiểm thử tự động.</li>
-              <li>Quan tâm đến giáo dục, nền tảng học tập hoặc hòa nhập số.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-design-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Mã vị trí: <strong>UX204</strong></p>
-            <h2 id="job-design-title">Chuyên viên thiết kế trải nghiệm học tập</h2>
-          </div>
-          <a class="button button-primary" href="apply_vi.php">Ứng tuyển vị trí này</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>Kết quả mong đợi</h3>
-          <p>Người học hiểu mục tiêu, tiếp cận nội dung theo cách phù hợp và cảm thấy được hỗ trợ trong suốt quá trình học.</p>
-        </aside>
-        <p class="job-summary">Thiết kế hành trình học tập số toàn diện, kết hợp thiết kế giảng dạy, nghiên cứu người dùng và nội dung phù hợp với người học Việt Nam.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Mức lương</dt><dd>13.200–20.900 AUD/năm + phúc lợi</dd></div>
-          <div><dt>Báo cáo cho</dt><dd>Quản lý Thiết kế học tập</dd></div>
-          <div><dt>Địa điểm</dt><dd>TP. Hồ Chí Minh · kết hợp tại văn phòng và từ xa</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Trách nhiệm chính</h3>
-          <ol>
-            <li>Thiết kế trải nghiệm học trực tuyến có cấu trúc và hấp dẫn.</li>
-            <li>Phối hợp với chuyên gia để diễn giải chủ đề phức tạp thành nội dung dễ hiểu.</li>
-            <li>Thu thập phản hồi và cải thiện luồng học cũng như khả năng sử dụng.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Yêu cầu bắt buộc</h3>
-            <ul>
-              <li>Có kinh nghiệm về thiết kế học tập, thiết kế giảng dạy hoặc giáo dục số.</li>
-              <li>Có khả năng viết mục tiêu, hoạt động và hướng dẫn đánh giá rõ ràng.</li>
-              <li>Có kỹ năng tổ chức tốt và quan tâm đến nhu cầu đa dạng của người học.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Ưu tiên</h3>
-            <ul>
-              <li>Có kinh nghiệm với hệ thống quản lý học tập hoặc công cụ biên soạn.</li>
-              <li>Am hiểu nội dung số dễ tiếp cận và thiết kế toàn diện.</li>
-              <li>Đã đánh giá tài liệu học tập cùng người dùng hoặc giáo viên.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-ux-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Mã vị trí: <strong>UX307</strong></p>
-            <h2>Chuyên viên nghiên cứu UX</h2>
-          </div>
-          <a class="button button-primary" href="apply_vi.php">Ứng tuyển vị trí này</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>Kết quả mong đợi</h3>
-          <p>Tính năng mới phản ánh nhu cầu thực tế và sản phẩm phát triển theo hướng rõ ràng, hữu ích, đáng tin cậy.</p>
-        </aside>
-        <p class="job-summary">Chuyển phản hồi của người học và giáo viên thành thông tin hữu ích để cải thiện trải nghiệm số trong môi trường giáo dục Việt Nam.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Mức lương</dt><dd>15.400–23.700 AUD/năm + phúc lợi</dd></div>
-          <div><dt>Báo cáo cho</dt><dd>Trưởng nhóm Sản phẩm</dd></div>
-          <div><dt>Địa điểm</dt><dd>Hà Nội · kết hợp tại văn phòng và từ xa</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Trách nhiệm chính</h3>
-          <ol>
-            <li>Phỏng vấn, kiểm thử khả năng sử dụng và khảo sát người học, giáo viên.</li>
-            <li>Phân tích xu hướng và tìm cơ hội cải thiện trải nghiệm học tập số.</li>
-            <li>Viết báo cáo nghiên cứu rõ ràng để định hướng quyết định sản phẩm và thiết kế.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Yêu cầu bắt buộc</h3>
-            <ul>
-              <li>Có kinh nghiệm nghiên cứu người dùng, kiểm thử UX hoặc khám phá sản phẩm.</li>
-              <li>Biết chuyển phản hồi thành thông tin có thể áp dụng cho sản phẩm.</li>
-              <li>Kỹ năng giao tiếp và trình bày tốt.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Ưu tiên</h3>
-            <ul>
-              <li>Có kinh nghiệm trong giáo dục, dịch vụ công hoặc sản phẩm cộng đồng.</li>
-              <li>Quen thuộc với phỏng vấn, sắp xếp thẻ hoặc công cụ phân tích.</li>
-              <li>Thoải mái đánh giá cả dữ liệu định tính và định lượng.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-content-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Mã vị trí: <strong>ED412</strong></p>
-            <h2>Chuyên viên chiến lược nội dung</h2>
-          </div>
-          <a class="button button-primary" href="apply_vi.php">Ứng tuyển vị trí này</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>Kết quả mong đợi</h3>
-          <p>Nội dung rõ ràng, hấp dẫn và thực sự hữu ích, giúp người học tiến bộ tự tin hơn và ít bối rối hơn.</p>
-        </aside>
-        <p class="job-summary">Lập kế hoạch và phát triển nội dung giáo dục có ý nghĩa, giúp người học xây dựng kỹ năng và duy trì động lực.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Mức lương</dt><dd>12.100–18.700 AUD/năm + phúc lợi</dd></div>
-          <div><dt>Báo cáo cho</dt><dd>Giám đốc Tiếp thị và Sản phẩm</dd></div>
-          <div><dt>Địa điểm</dt><dd>Đà Nẵng · có thể làm việc từ xa</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Trách nhiệm chính</h3>
-          <ol>
-            <li>Xây dựng kế hoạch nội dung phù hợp với nhu cầu người học, thương hiệu và mục tiêu giáo dục.</li>
-            <li>Viết, biên tập nội dung giáo dục cho trang web, khóa học và tài liệu tiếp thị.</li>
-            <li>Phối hợp với nhóm sản phẩm và thiết kế để nội dung nhất quán, tập trung vào người dùng.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Yêu cầu bắt buộc</h3>
-            <ul>
-              <li>Kỹ năng viết và biên tập tốt, chú trọng sự rõ ràng và khả năng tiếp cận.</li>
-              <li>Có kinh nghiệm lập kế hoạch nội dung, quy trình biên tập hoặc truyền thông giáo dục.</li>
-              <li>Biết điều chỉnh giọng văn và cấu trúc theo từng nhóm độc giả.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Ưu tiên</h3>
-            <ul>
-              <li>Có kinh nghiệm tạo nội dung giáo dục hoặc đào tạo cho môi trường số.</li>
-              <li>Hiểu SEO, chiến lược nội dung hoặc lập kế hoạch chiến dịch.</li>
-              <li>Quan tâm đến giao tiếp toàn diện, lấy người học làm trung tâm.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
+      <?php if (!empty($jobsList)): ?>
+        <?php foreach ($jobsList as $job): ?>
+          <?php
+            $ref = $job['job_reference'];
+            $resps = $respByJob[$ref] ?? [];
+            $essentials = $reqByJob[$ref]['essential'] ?? [];
+            $preferables = $reqByJob[$ref]['preferable'] ?? [];
+            $salaryText = number_format((float)$job['salary_min'], 0, ',', '.') . '–'
+                . number_format((float)$job['salary_max'], 0, ',', '.') . ' '
+                . htmlspecialchars($job['salary_currency']) . '/'
+                . htmlspecialchars($job['salary_period']) . ' + phúc lợi';
+          ?>
+          <article class="job-card glass-panel" aria-labelledby="job-<?php echo htmlspecialchars($ref); ?>-title">
+            <header class="job-card-header">
+              <div>
+                <p class="job-reference">Mã vị trí: <strong><?php echo htmlspecialchars($ref); ?></strong></p>
+                <h2 id="job-<?php echo htmlspecialchars($ref); ?>-title"><?php echo htmlspecialchars($job['title']); ?></h2>
+              </div>
+              <a class="button button-primary" href="apply_vi.php?ref=<?php echo urlencode($ref); ?>">Ứng tuyển vị trí này</a>
+            </header>
+            <aside class="job-aside glass-panel blue-panel">
+              <h3><?php echo htmlspecialchars($job['success_heading']); ?></h3>
+              <p><?php echo htmlspecialchars($job['success_description']); ?></p>
+            </aside>
+            <p class="job-summary"><?php echo htmlspecialchars($job['summary']); ?></p>
+            <dl class="job-facts glass-panel">
+              <div><dt>Mức lương</dt><dd><?php echo $salaryText; ?></dd></div>
+              <div><dt>Báo cáo cho</dt><dd><?php echo htmlspecialchars($job['reports_to']); ?></dd></div>
+              <div><dt>Địa điểm</dt><dd><?php echo htmlspecialchars($job['location']); ?></dd></div>
+            </dl>
+            <section class="job-section">
+              <h3>Trách nhiệm chính</h3>
+              <ol>
+                <?php foreach ($resps as $respText): ?>
+                  <li><?php echo htmlspecialchars($respText); ?></li>
+                <?php endforeach; ?>
+              </ol>
+            </section>
+            <div class="requirements-grid">
+              <section class="job-section">
+                <h3>Yêu cầu bắt buộc</h3>
+                <ul>
+                  <?php foreach ($essentials as $essText): ?>
+                    <li><?php echo htmlspecialchars($essText); ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              </section>
+              <section class="job-section">
+                <h3>Ưu tiên</h3>
+                <ul>
+                  <?php foreach ($preferables as $prefText): ?>
+                    <li><?php echo htmlspecialchars($prefText); ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              </section>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <article class="job-card glass-panel">
+          <p>Không tìm thấy vị trí phù hợp với từ khóa "<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>".</p>
+        </article>
+      <?php endif; ?>
     </div>
 
     <section class="country-note glass-panel" aria-labelledby="inclusion-heading">
@@ -212,5 +179,6 @@ include 'header_vi.inc';
   </main>
 
 <?php
+$conn->close(); // [ADDED] Đóng kết nối DB sau khi render xong
 include 'footer_vi.inc';
 ?>

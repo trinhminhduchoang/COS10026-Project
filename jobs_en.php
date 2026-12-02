@@ -5,7 +5,63 @@ if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     exit();
 }
 $active_page = 'careers';
+require_once 'settings.php'; // [ADDED] Kết nối database
 include 'header_en.inc';
+
+// [ADDED] Đọc từ khóa tìm kiếm q từ URL GET và truy vấn danh sách việc làm từ MySQL
+$searchQuery = isset($_GET['q']) ? trim($_GET['q']) : '';
+$jobsSql = "SELECT j.job_reference, j.salary_min, j.salary_max, j.salary_currency, j.salary_period,
+                   jt.title, jt.success_heading, jt.success_description, jt.summary, jt.reports_to, jt.location
+            FROM jobs j
+            JOIN job_translations jt ON j.job_reference = jt.job_reference AND jt.locale = 'en'
+            WHERE j.is_active = 1";
+$jobParams = [];
+$jobTypes = '';
+
+if ($searchQuery !== '') {
+    $jobsSql .= " AND (j.job_reference LIKE ? OR jt.title LIKE ? OR jt.summary LIKE ? OR jt.location LIKE ?)";
+    $likeQ = '%' . $searchQuery . '%';
+    $jobParams = [$likeQ, $likeQ, $likeQ, $likeQ];
+    $jobTypes = 'ssss';
+}
+$jobsSql .= " ORDER BY j.job_reference ASC";
+
+$jobStmt = $conn->prepare($jobsSql);
+$jobsList = [];
+if ($jobStmt) {
+    if ($jobTypes !== '') {
+        $jobStmt->bind_param($jobTypes, ...$jobParams);
+    }
+    $jobStmt->execute();
+    $jobRes = $jobStmt->get_result();
+    while ($jRow = $jobRes->fetch_assoc()) {
+        $jobsList[] = $jRow;
+    }
+    $jobStmt->close();
+}
+
+// [ADDED] Lấy danh sách responsibilities và requirements theo locale 'en' từ database
+$respByJob = [];
+$respStmt = $conn->prepare("SELECT job_reference, description FROM job_responsibilities WHERE locale = 'en' ORDER BY position ASC");
+if ($respStmt) {
+    $respStmt->execute();
+    $respRes = $respStmt->get_result();
+    while ($rRow = $respRes->fetch_assoc()) {
+        $respByJob[$rRow['job_reference']][] = $rRow['description'];
+    }
+    $respStmt->close();
+}
+
+$reqByJob = [];
+$reqStmt = $conn->prepare("SELECT job_reference, requirement_type, description FROM job_requirements WHERE locale = 'en' ORDER BY position ASC");
+if ($reqStmt) {
+    $reqStmt->execute();
+    $reqRes = $reqStmt->get_result();
+    while ($qRow = $reqRes->fetch_assoc()) {
+        $reqByJob[$qRow['job_reference']][$qRow['requirement_type']][] = $qRow['description'];
+    }
+    $reqStmt->close();
+}
 ?>
 
   <main id="main" class="page-main" style="padding-top: 24px;">
@@ -14,190 +70,87 @@ include 'header_en.inc';
       <h1>Do work that makes learning better.</h1>
       <p>Join a collaborative team building accessible digital learning tools for modern Vietnamese education. Read the role details and apply using the reference number shown.</p>
     </header>
+
+    <!-- [ADDED] Thanh tìm kiếm việc làm lấy dữ liệu từ MySQL -->
+    <section class="section roles-section glass-panel blue-panel" aria-label="Search open roles" style="margin: 0 auto 28px; padding: 20px;">
+      <form class="search-form glass-panel" action="jobs_en.php" method="get" role="search" style="max-width: 100%; margin: 0;">
+        <label for="jobs-page-search">Search roles from database</label>
+        <div class="search-controls">
+          <div class="search-input-wrapper">
+            <input id="jobs-page-search" name="q" type="search" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search by title, reference (e.g. ED105), or location...">
+          </div>
+          <button class="button button-dark" type="submit">Search</button>
+          <?php if ($searchQuery !== ''): ?>
+            <a class="button" href="jobs_en.php">Reset</a>
+          <?php endif; ?>
+        </div>
+      </form>
+    </section>
+
     <div class="job-list">
-      <article class="job-card glass-panel" aria-labelledby="job-dev-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Reference: <strong>ED105</strong></p>
-            <h2 id="job-dev-title">Front-end Developer</h2>
-          </div>
-          <a class="button button-primary" href="apply_en.php">Apply for this role</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>What success looks like</h3>
-          <p>Learners can use the features you build across different devices and assistive technologies, while educators can focus on teaching instead of troubleshooting.</p>
-        </aside>
-        <p class="job-summary">Build responsive, accessible interfaces for online learning products used by educators and learners in a Vietnamese education context.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Salary</dt><dd>AUD 16,500–26,500 per year + benefits</dd></div>
-          <div><dt>Reports to</dt><dd>Engineering Lead</dd></div>
-          <div><dt>Location</dt><dd>Ho Chi Minh City · hybrid</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Key responsibilities</h3>
-          <ol>
-            <li>Develop and maintain responsive interfaces using HTML, CSS and JavaScript.</li>
-            <li>Work with designers and educators to turn learning needs into clear user experiences.</li>
-            <li>Review code, test accessibility and improve performance across supported browsers.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Essential requirements</h3>
-            <ul>
-              <li>Experience building web interfaces with semantic HTML and modern CSS.</li>
-              <li>Working knowledge of JavaScript and accessible interaction patterns.</li>
-              <li>Strong communication and a collaborative approach to problem-solving.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Preferable requirements</h3>
-            <ul>
-              <li>Experience with a component-based framework such as React or Vue.</li>
-              <li>Familiarity with WCAG accessibility guidance and automated testing.</li>
-              <li>Interest in education, learning platforms or digital inclusion.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-design-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Reference: <strong>UX204</strong></p>
-            <h2 id="job-design-title">Learning Experience Designer</h2>
-          </div>
-          <a class="button button-primary" href="apply_en.php">Apply for this role</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>What success looks like</h3>
-          <p>Learners understand what they are working towards, can access the content in ways that suit them and feel supported as they progress.</p>
-        </aside>
-        <p class="job-summary">Shape inclusive digital learning journeys by combining instructional design, user research and thoughtful content for Vietnamese learners.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Salary</dt><dd>AUD 13,200–20,900 per year + benefits</dd></div>
-          <div><dt>Reports to</dt><dd>Learning Design Manager</dd></div>
-          <div><dt>Location</dt><dd>Ho Chi Minh City · hybrid</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Key responsibilities</h3>
-          <ol>
-            <li>Design structured, engaging learning experiences for online courses and tools.</li>
-            <li>Partner with subject-matter experts to translate complex topics into clear content.</li>
-            <li>Gather learner feedback and use it to improve course flow and usability.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Essential requirements</h3>
-            <ul>
-              <li>Experience in learning design, instructional design or digital education.</li>
-              <li>Ability to write clear learning outcomes, activities and assessment guidance.</li>
-              <li>Strong organisation skills and care for diverse learner needs.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Preferable requirements</h3>
-            <ul>
-              <li>Experience with a learning management system or authoring tools.</li>
-              <li>Knowledge of accessible digital content and inclusive design practices.</li>
-              <li>Experience evaluating learning materials with users or educators.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-ux-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Reference: <strong>UX307</strong></p>
-            <h2 id="job-ux-title">UX Researcher</h2>
-          </div>
-          <a class="button button-primary" href="apply_en.php">Apply for this role</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>What success looks like</h3>
-          <p>New features are informed by real user needs, and the product evolves in ways that feel clear, useful and trustworthy.</p>
-        </aside>
-        <p class="job-summary">Turn learner and educator feedback into valuable insights that shape better digital experiences in a Vietnamese education setting.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Salary</dt><dd>AUD 15,400–23,700 per year + benefits</dd></div>
-          <div><dt>Reports to</dt><dd>Product Lead</dd></div>
-          <div><dt>Location</dt><dd>Hanoi · hybrid</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Key responsibilities</h3>
-          <ol>
-            <li>Conduct interviews, usability testing and surveys with learners and educators.</li>
-            <li>Analyse trends and identify opportunities to improve digital learning experiences.</li>
-            <li>Create clear research summaries to guide product decisions and design priorities.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Essential requirements</h3>
-            <ul>
-              <li>Experience in user research, UX testing or product discovery.</li>
-              <li>Ability to translate participant feedback into actionable product insights.</li>
-              <li>Strong communication and presentation skills.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Preferable requirements</h3>
-            <ul>
-              <li>Experience working in education, public services or community-focused products.</li>
-              <li>Familiarity with research tools such as interviews, card sorting or analytics platforms.</li>
-              <li>Comfort exploring both qualitative and quantitative evidence.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
-
-      <article class="job-card glass-panel" aria-labelledby="job-content-title">
-        <header class="job-card-header">
-          <div>
-            <p class="job-reference">Reference: <strong>ED412</strong></p>
-            <h2 id="job-content-title">Content Strategist</h2>
-          </div>
-          <a class="button button-primary" href="apply_en.php">Apply for this role</a>
-        </header>
-        <aside class="job-aside glass-panel blue-panel">
-          <h3>What success looks like</h3>
-          <p>Content is clear, engaging and genuinely useful for learners, helping them progress with less confusion and more confidence.</p>
-        </aside>
-        <p class="job-summary">Plan and shape meaningful educational content that helps learners build skills and stay motivated in a Vietnamese context.</p>
-        <dl class="job-facts glass-panel">
-          <div><dt>Salary</dt><dd>AUD 12,100–18,700 per year + benefits</dd></div>
-          <div><dt>Reports to</dt><dd>Marketing and Product Director</dd></div>
-          <div><dt>Location</dt><dd>Da Nang · remote-friendly</dd></div>
-        </dl>
-        <section class="job-section">
-          <h3>Key responsibilities</h3>
-          <ol>
-            <li>Develop content plans aligned to learner needs, brand goals and education outcomes.</li>
-            <li>Write and refine educational copy for web pages, courses and marketing materials.</li>
-            <li>Work with teams across product and design to keep content consistent and user-focused.</li>
-          </ol>
-        </section>
-        <div class="requirements-grid">
-          <section class="job-section">
-            <h3>Essential requirements</h3>
-            <ul>
-              <li>Strong writing and editing skills with a focus on clarity and accessibility.</li>
-              <li>Experience in content planning, editorial workflows or education communications.</li>
-              <li>Ability to adapt tone and structure for different audiences.</li>
-            </ul>
-          </section>
-          <section class="job-section">
-            <h3>Preferable requirements</h3>
-            <ul>
-              <li>Experience creating education or training content for digital audiences.</li>
-              <li>Working knowledge of SEO, content strategy or campaign planning.</li>
-              <li>Interest in inclusive and learner-centred communication.</li>
-            </ul>
-          </section>
-        </div>
-      </article>
+      <?php if (!empty($jobsList)): ?>
+        <?php foreach ($jobsList as $job): ?>
+          <?php
+            $ref = $job['job_reference'];
+            $resps = $respByJob[$ref] ?? [];
+            $essentials = $reqByJob[$ref]['essential'] ?? [];
+            $preferables = $reqByJob[$ref]['preferable'] ?? [];
+            $salaryText = htmlspecialchars($job['salary_currency']) . ' '
+                . number_format((float)$job['salary_min'], 0) . '–'
+                . number_format((float)$job['salary_max'], 0) . ' per '
+                . htmlspecialchars($job['salary_period']) . ' + benefits';
+          ?>
+          <article class="job-card glass-panel" aria-labelledby="job-<?php echo htmlspecialchars($ref); ?>-title">
+            <header class="job-card-header">
+              <div>
+                <p class="job-reference">Reference: <strong><?php echo htmlspecialchars($ref); ?></strong></p>
+                <h2 id="job-<?php echo htmlspecialchars($ref); ?>-title"><?php echo htmlspecialchars($job['title']); ?></h2>
+              </div>
+              <a class="button button-primary" href="apply_en.php?ref=<?php echo urlencode($ref); ?>">Apply for this role</a>
+            </header>
+            <aside class="job-aside glass-panel blue-panel">
+              <h3><?php echo htmlspecialchars($job['success_heading']); ?></h3>
+              <p><?php echo htmlspecialchars($job['success_description']); ?></p>
+            </aside>
+            <p class="job-summary"><?php echo htmlspecialchars($job['summary']); ?></p>
+            <dl class="job-facts glass-panel">
+              <div><dt>Salary</dt><dd><?php echo $salaryText; ?></dd></div>
+              <div><dt>Reports to</dt><dd><?php echo htmlspecialchars($job['reports_to']); ?></dd></div>
+              <div><dt>Location</dt><dd><?php echo htmlspecialchars($job['location']); ?></dd></div>
+            </dl>
+            <section class="job-section">
+              <h3>Key responsibilities</h3>
+              <ol>
+                <?php foreach ($resps as $respText): ?>
+                  <li><?php echo htmlspecialchars($respText); ?></li>
+                <?php endforeach; ?>
+              </ol>
+            </section>
+            <div class="requirements-grid">
+              <section class="job-section">
+                <h3>Essential requirements</h3>
+                <ul>
+                  <?php foreach ($essentials as $essText): ?>
+                    <li><?php echo htmlspecialchars($essText); ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              </section>
+              <section class="job-section">
+                <h3>Preferable requirements</h3>
+                <ul>
+                  <?php foreach ($preferables as $prefText): ?>
+                    <li><?php echo htmlspecialchars($prefText); ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              </section>
+            </div>
+          </article>
+        <?php endforeach; ?>
+      <?php else: ?>
+        <article class="job-card glass-panel">
+          <p>No matching roles found for "<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>".</p>
+        </article>
+      <?php endif; ?>
     </div>
 
     <section class="country-note glass-panel" aria-labelledby="inclusion-heading">
@@ -211,5 +164,6 @@ include 'header_en.inc';
   </main>
 
 <?php
+$conn->close(); // [ADDED] Đóng kết nối DB sau khi render xong
 include 'footer_en.inc';
 ?>

@@ -15,7 +15,7 @@ include 'header_en.inc';
                 <h1>Make learning work for everyone.</h1>
                 <p class="hero-lede">We build thoughtful digital tools that help educators teach and help every learner find their way forward.</p>
                 <p>EduTechies is an educational technology company developing accessible learning platforms and practical online resources. We bring design, software and education together to make digital learning clearer, more inclusive and more engaging.</p>
-                <a class="button button-primary" href="jobs.html">Explore open roles</a>
+                <a class="button button-primary" href="jobs_en.php">Explore open roles</a>
             </div>
             <div class="hero-art hero-card glass-panel">
                 <img class="hero-image" src="./images/images.jfif" width="640" height="480" alt="Illustration of a learner using the EduTechies digital learning platform" style="border-radius: 12px;"><br>
@@ -70,7 +70,7 @@ include 'header_en.inc';
                 <h2 id="roles-heading">A place for your next idea.</h2>
                 <p>We’re looking for people who care about craft, collaboration and better learning experiences.</p>
             </div>
-            <form class="search-form glass-panel" action="jobs.html" method="get" role="search">
+            <form class="search-form glass-panel" action="jobs_en.php" method="get" role="search">
                 <label for="job-search">Search open roles</label>
                 <div class="search-controls">
                     <div class="search-input-wrapper">
@@ -80,7 +80,7 @@ include 'header_en.inc';
                     <button class="button button-dark" type="submit">Search roles</button>
                 </div>
             </form>
-            <p class="role-link"><a href="jobs.html">View all current opportunities <span aria-hidden="true">→</span></a></p>
+            <p class="role-link"><a href="jobs_en.php">View all current opportunities <span aria-hidden="true">→</span></a></p>
         </section>
 
         <section class="section section-narrow glass-panel" aria-labelledby="approach-heading">

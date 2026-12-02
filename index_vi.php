@@ -15,7 +15,8 @@ include 'header_vi.inc';
                 <h1>Để việc học mở ra cơ hội cho mọi người.</h1>
                 <p class="hero-lede">Chúng tôi xây dựng các công cụ số thiết thực, hỗ trợ giáo viên giảng dạy và giúp mỗi người học tiến bộ theo cách phù hợp với mình.</p>
                 <p>EduTechies là một doanh nghiệp công nghệ giáo dục phát triển nền tảng học tập dễ tiếp cận và tài nguyên trực tuyến hữu ích. Chúng tôi kết hợp thiết kế, phần mềm và giáo dục để việc học số trở nên rõ ràng, toàn diện và hấp dẫn hơn.</p>
-                <a class="button button-primary" href="jobs.html">Xem vị trí đang tuyển</a>
+                <!-- [EDITED] Đổi jobs.html sang jobs_vi.php -->
+                <a class="button button-primary" href="jobs_vi.php">Xem vị trí đang tuyển</a>
             </div>
             <div class="hero-art hero-card glass-panel">
                 <img class="hero-image" src="./images/images.jfif" width="640" height="480" alt="Minh họa người học sử dụng nền tảng học tập số EduTechies" style="border-radius: 12px;"><br>
@@ -70,7 +71,8 @@ include 'header_vi.inc';
                 <h2 id="roles-heading">Nơi bắt đầu cho ý tưởng tiếp theo của bạn.</h2>
                 <p>Chúng tôi tìm kiếm những người quan tâm đến chất lượng, tinh thần hợp tác và trải nghiệm học tập tốt hơn.</p>
             </div>
-            <form class="search-form glass-panel" action="jobs.html" method="get" role="search">
+            <!-- [EDITED] Đổi action="jobs.html" sang action="jobs_vi.php" -->
+            <form class="search-form glass-panel" action="jobs_vi.php" method="get" role="search">
                 <label for="job-search">Tìm vị trí phù hợp</label>
                 <div class="search-controls">
                     <div class="search-input-wrapper">
@@ -80,7 +82,8 @@ include 'header_vi.inc';
                     <button class="button button-dark" type="submit">Tìm kiếm</button>
                 </div>
             </form>
-            <p class="role-link"><a href="jobs.html">Xem tất cả vị trí đang tuyển <span aria-hidden="true">→</span></a></p>
+            <!-- [EDITED] Đổi jobs.html sang jobs_vi.php -->
+            <p class="role-link"><a href="jobs_vi.php">Xem tất cả vị trí đang tuyển <span aria-hidden="true">→</span></a></p>
         </section>
 
         <section class="section section-narrow glass-panel" aria-labelledby="approach-heading">

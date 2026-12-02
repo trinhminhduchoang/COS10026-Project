@@ -87,9 +87,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'delet
 $notice = $_SESSION['manage_notice'] ?? '';
 unset($_SESSION['manage_notice']);
 
-// 3. Lọc & lấy danh sách EOI kèm kỹ năng từ bảng eoi_skills + skills
+// 3. Lọc, chọn cột sắp xếp & lấy danh sách EOI kèm kỹ năng từ bảng eoi_skills + skills
 $filterJobRef = isset($_GET['job_ref']) ? strtoupper(trim($_GET['job_ref'])) : '';
 $filterName   = isset($_GET['applicant']) ? trim($_GET['applicant']) : '';
+
+// [ADDED] Danh sách trắng các cột được phép sắp xếp để tránh SQL injection ở mệnh đề ORDER BY
+$allowedSortColumns = [
+    'EOInumber'     => 'e.EOInumber',
+    'job_reference' => 'e.job_reference',
+    'first_name'    => 'e.first_name',
+    'last_name'     => 'e.last_name',
+    'status'        => 'e.status'
+];
+$sortKey = $_GET['sort'] ?? 'EOInumber'; // [ADDED] Đọc cột sắp xếp người dùng chọn từ URL GET
+$sortColumn = $allowedSortColumns[$sortKey] ?? 'e.EOInumber'; // [ADDED] Mặc định sắp xếp theo EOInumber nếu giá trị không hợp lệ
 
 $sql = "SELECT e.*, GROUP_CONCAT(s.display_name SEPARATOR ', ') AS skill_list
         FROM eoi e
@@ -113,7 +124,7 @@ if ($filterName !== '') {
     $types .= "ss";
 }
 
-$sql .= " GROUP BY e.EOInumber ORDER BY e.EOInumber DESC";
+$sql .= " GROUP BY e.EOInumber ORDER BY {$sortColumn} DESC"; // [EDITED] Dùng cột sắp xếp đã chọn thay vì cố định e.EOInumber
 
 $stmt = $conn->prepare($sql);
 if (!$stmt) {
@@ -165,6 +176,14 @@ $result = $stmt->get_result();
         <form class="inline" method="GET" action="manage.php">
             <input type="text" name="job_ref" placeholder="Job Ref (e.g. ED105)" value="<?php echo htmlspecialchars($filterJobRef); ?>">
             <input type="text" name="applicant" placeholder="First or Last Name" value="<?php echo htmlspecialchars($filterName); ?>">
+            <!-- [ADDED] Dropdown cho phép quản lý chọn cột sắp xếp kết quả EOI -->
+            <select name="sort" aria-label="Sort by">
+                <option value="EOInumber" <?php echo ($sortKey === 'EOInumber') ? 'selected' : ''; ?>>Sort: EOI #</option>
+                <option value="job_reference" <?php echo ($sortKey === 'job_reference') ? 'selected' : ''; ?>>Sort: Job Ref</option>
+                <option value="first_name" <?php echo ($sortKey === 'first_name') ? 'selected' : ''; ?>>Sort: First Name</option>
+                <option value="last_name" <?php echo ($sortKey === 'last_name') ? 'selected' : ''; ?>>Sort: Last Name</option>
+                <option value="status" <?php echo ($sortKey === 'status') ? 'selected' : ''; ?>>Sort: Status</option>
+            </select>
             <button type="submit">Search</button>
             <a href="manage.php" style="margin-left: 6px;">Show All</a>
         </form>

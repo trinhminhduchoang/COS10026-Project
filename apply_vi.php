@@ -14,14 +14,15 @@ include 'header_vi.inc';
       <h1>Hãy chia sẻ đôi điều về bạn.</h1>
        <p>Điền các mục bắt buộc và nhập mã tham chiếu công việc từ <a href="jobs_vi.php">các vị trí đang tuyển</a>. Bạn có thể chọn tất cả kỹ năng phù hợp.</p>
     </header>
-    <form class="application-form" action="process_eoi.php" method="post" enctype="multipart/form-data">
+    <!-- [EDITED] Thêm novalidate và bỏ thuộc tính validation phía HTML để kiểm tra tập trung ở server -->
+    <form class="application-form" action="process_eoi.php" method="post" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>">
       <fieldset class="form-section glass-panel">
         <legend>Vị trí ứng tuyển và thông tin liên hệ</legend>
         <div class="form-grid">
 
           <div class="form-field reference-field">
-            <input class="form-input" id="job-reference" name="jobReference" type="text" pattern="[A-Za-z0-9]{5}" title="Nhập chính xác 5 chữ cái hoặc chữ số." maxlength="5" autocomplete="off" placeholder=" " required>
+            <input class="form-input" id="job-reference" name="jobReference" type="text" autocomplete="off" placeholder=" " value="<?php echo htmlspecialchars($_GET['ref'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
             <label class="form-label" for="job-reference">
               <span class="form-label-char" style="--index: 0">M</span>
               <span class="form-label-char" style="--index: 1">ã</span>
@@ -41,7 +42,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="first-name" name="firstName" type="text" pattern="[\p{L} ]{1,40}" title="Nhập từ 1 đến 40 chữ cái." maxlength="40" autocomplete="given-name" required>
+            <input class="form-input" id="first-name" name="firstName" type="text" autocomplete="given-name">
             <label class="form-label" for="first-name">
               <span class="form-label-char" style="--index: 0">T</span>
               <span class="form-label-char" style="--index: 1">ê</span>
@@ -51,7 +52,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="last-name" name="lastName" type="text" pattern="[\p{L} ]{1,40}" title="Nhập từ 1 đến 40 chữ cái." maxlength="40" autocomplete="family-name" required>
+            <input class="form-input" id="last-name" name="lastName" type="text" autocomplete="family-name">
             <label class="form-label" for="last-name">
               <span class="form-label-char" style="--index: 0">H</span>
               <span class="form-label-char" style="--index: 1">ọ</span>
@@ -71,7 +72,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="date-of-birth" name="dateOfBirth" type="date" title="Nhập ngày sinh theo định dạng ngày/tháng/năm." autocomplete="bday" required>
+            <input class="form-input" id="date-of-birth" name="dateOfBirth" type="date" autocomplete="bday">
             <label class="form-label" for="date-of-birth">
               <span class="form-label-char" style="--index: 0">N</span>
               <span class="form-label-char" style="--index: 1">g</span>
@@ -89,7 +90,7 @@ include 'header_vi.inc';
             <legend>Giới tính</legend>
             <div class="choice-row radio-group">
               <label class="liquid-radio variant-lavender">
-                <input type="radio" name="gender" value="female" required>
+                <input type="radio" name="gender" value="female">
                 <span class="radio-visual" aria-hidden="true"></span>
                 <span class="radio-label">Nữ</span>
               </label>
@@ -107,7 +108,7 @@ include 'header_vi.inc';
           </fieldset>
 
           <div class="form-field">
-            <input class="form-input" id="street-address" name="streetAddress" type="text" maxlength="80" autocomplete="street-address" required>
+            <input class="form-input" id="street-address" name="streetAddress" type="text" autocomplete="street-address">
             <label class="form-label" for="street-address">
               <span class="form-label-char" style="--index: 0">Đ</span>
               <span class="form-label-char" style="--index: 1">ị</span>
@@ -121,7 +122,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="suburb" name="suburb" type="text" maxlength="80" autocomplete="address-level3" required>
+            <input class="form-input" id="suburb" name="suburb" type="text" autocomplete="address-level3">
             <label class="form-label" for="suburb">
               <span class="form-label-char" style="--index: 0">P</span>
               <span class="form-label-char" style="--index: 1">h</span>
@@ -139,8 +140,8 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <select class="form-select form-input" id="state" name="state" autocomplete="address-level1" required>
-              <option value="" selected disabled></option>
+            <select class="form-select form-input" id="state" name="state" autocomplete="address-level1">
+              <option value="" selected></option>
               <option value="VIC">VIC</option>
               <option value="NSW">NSW</option>
               <option value="QLD">QLD</option>
@@ -154,7 +155,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="postcode" name="postcode" type="text" inputmode="numeric" pattern="[0-9]{5,6}" title="Nhập mã bưu chính gồm 5 hoặc 6 chữ số." maxlength="6" autocomplete="postal-code" required>
+            <input class="form-input" id="postcode" name="postcode" type="text" inputmode="numeric" autocomplete="postal-code">
             <label class="form-label" for="postcode">
               <span class="form-label-char" style="--index: 0">M</span>
               <span class="form-label-char" style="--index: 1">ã</span>
@@ -173,7 +174,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="email" name="email" type="email" autocomplete="email" required>
+            <input class="form-input" id="email" name="email" type="text" autocomplete="email">
             <label class="form-label" for="email">
               <span class="form-label-char" style="--index: 0">E</span>
               <span class="form-label-char" style="--index: 1">m</span>
@@ -185,7 +186,7 @@ include 'header_vi.inc';
           </div>
 
           <div class="form-field">
-            <input class="form-input" id="phone" name="phone" type="tel" inputmode="numeric" pattern="0[0-9]{9}" title="Nhập số điện thoại Việt Nam gồm 10 chữ số, bắt đầu bằng số 0." maxlength="10" autocomplete="tel" required>
+            <input class="form-input" id="phone" name="phone" type="text" inputmode="numeric" autocomplete="tel">
             <label class="form-label" for="phone">
               <span class="form-label-char" style="--index: 0">Đ</span>
               <span class="form-label-char" style="--index: 1">i</span>
@@ -207,13 +208,14 @@ include 'header_vi.inc';
       <fieldset class="form-section glass-panel skill-fieldset">
         <legend>Kỹ năng và kinh nghiệm</legend>
         <p class="field-hint">Chọn những kỹ năng phù hợp với bạn.</p>
+        <!-- [EDITED] Thêm [] vào name="skills[]" để gửi mảng nhiều kỹ năng về process_eoi.php -->
         <div class="skill-grid">
-          <label for="web"><input type="checkbox" id="web" name="skills" value="web-development">Phát triển web</label>
-          <label for="access-des"><input type="checkbox" id="access-des" name="skills" value="accessible-design">Thiết kế dễ tiếp cận</label>
-          <label for="learn-des"><input type="checkbox" id="learn-des" name="skills" value="learning-design">Thiết kế học tập</label>
-          <label for="user"><input type="checkbox" id="user" name="skills" value="user-research">Nghiên cứu người dùng</label>
-          <label for="content"><input type="checkbox" id="content" name="skills" value="content-writing">Viết nội dung</label>
-          <label for="project"><input type="checkbox" id="project" name="skills" value="project-management">Quản lý dự án</label>
+          <label for="web"><input type="checkbox" id="web" name="skills[]" value="web-development">Phát triển web</label>
+          <label for="access-des"><input type="checkbox" id="access-des" name="skills[]" value="accessible-design">Thiết kế dễ tiếp cận</label>
+          <label for="learn-des"><input type="checkbox" id="learn-des" name="skills[]" value="learning-design">Thiết kế học tập</label>
+          <label for="user"><input type="checkbox" id="user" name="skills[]" value="user-research">Nghiên cứu người dùng</label>
+          <label for="content"><input type="checkbox" id="content" name="skills[]" value="content-writing">Viết nội dung</label>
+          <label for="project"><input type="checkbox" id="project" name="skills[]" value="project-management">Quản lý dự án</label>
         </div>
         <div class="form-field">
           <label for="other-skills">Kỹ năng hoặc thông tin khác (không bắt buộc)</label>

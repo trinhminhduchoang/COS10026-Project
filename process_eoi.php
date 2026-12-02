@@ -13,6 +13,31 @@ if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) { //sai token thì trả
     die("Invalid or expired security token.");
 }
 
+// [ADDED] Tự tạo bảng eoi nếu chưa tồn tại theo yêu cầu đề bài (If eoi table does not exist, create it in code)
+$createEoiSql = "CREATE TABLE IF NOT EXISTS eoi (
+    EOInumber BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    job_reference CHAR(5) NOT NULL,
+    first_name VARCHAR(20) NOT NULL,
+    last_name VARCHAR(20) NOT NULL,
+    dob DATE NOT NULL,
+    gender ENUM('female', 'male', 'prefer-not-to-say') NOT NULL,
+    street VARCHAR(40) NOT NULL,
+    suburb VARCHAR(40) NOT NULL,
+    state ENUM('VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT') NOT NULL,
+    postcode CHAR(4) NOT NULL,
+    email VARCHAR(254) NOT NULL,
+    phone VARCHAR(12) NOT NULL,
+    other_skills TEXT NULL,
+    cv_path VARCHAR(255) NULL,
+    status ENUM('New', 'Current', 'Final') NOT NULL DEFAULT 'New',
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (EOInumber),
+    KEY idx_eoi_job_reference (job_reference),
+    KEY idx_eoi_applicant_name (first_name, last_name),
+    KEY idx_eoi_status (status)
+) ENGINE=InnoDB";
+$conn->query($createEoiSql); // [ADDED] Thực thi câu lệnh tạo bảng dự phòng nếu bảng chưa có
+
 $readPostString = function ($key) { //Đọc & làm sạch dữ liệu đầu vào
     return isset($_POST[$key]) && is_string($_POST[$key]) 
         ? stripslashes(trim($_POST[$key])) //trim() cắt khoảng trắng đầu/cuối, stripslashes() loại bỏ ký tự escape thừa
@@ -147,14 +172,16 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     }
 }
 
-//Nếu mảng $errors không rỗng, lưu danh sách lỗi vào $_SESSION['eoi_errors']
+//Nếu mảng $errors không rỗng, lưu danh sách lỗi vào $_SESSION['eoi_errors'] và giữ dữ liệu cũ
 if (!empty($errors)) {
+    $_SESSION['eoi_errors'] = $errors; // [ADDED] Lưu lỗi vào session để apply_en.php hiển thị đồng bộ
+    $_SESSION['eoi_old'] = $_POST; // [ADDED] Lưu lại dữ liệu người dùng đã nhập
     echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Please fix the following fields:</h2><ul>";
     foreach ($errors as $error) {
         echo "<li>" . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . "</li>";
     }
-    echo "</ul><p><a href='javascript:history.back()'>← Go back and fix</a></p></body></html>";
+    echo "</ul><p><a href='apply_en.php'>← Go back and fix</a></p></body></html>";
     exit();
 }
 
