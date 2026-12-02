@@ -22,12 +22,13 @@
                 <span class="brand-name">EduTechies</span>
             </a>
             
+            <?php $currentPage = $active_page ?? ''; ?>
             <nav class="main-nav glass-panel" aria-label="Điều hướng chính">
                 <ul>
-                    <li><a href="index_vi.php" <?php echo ($active_page == 'home') ? 'aria-current="page"' : ''; ?>>Trang chủ</a></li>
-                    <li><a href="jobs_vi.php" <?php echo ($active_page == 'careers') ? 'aria-current="page"' : ''; ?>>Tuyển dụng</a></li>
-                    <li><a href="apply_vi.php" <?php echo ($active_page == 'apply') ? 'aria-current="page"' : ''; ?>>Ứng tuyển</a></li>
-                    <li><a href="about_vi.php" <?php echo ($active_page == 'about') ? 'aria-current="page"' : ''; ?>>Về chúng tôi</a></li>
+                    <li><a href="index_vi.php" <?php echo ($currentPage === 'home') ? 'aria-current="page"' : ''; ?>>Trang chủ</a></li>
+                    <li><a href="jobs_vi.php" <?php echo ($currentPage === 'careers') ? 'aria-current="page"' : ''; ?>>Tuyển dụng</a></li>
+                    <li><a href="apply_vi.php" <?php echo ($currentPage === 'apply') ? 'aria-current="page"' : ''; ?>>Ứng tuyển</a></li>
+                    <li><a href="about_vi.php" <?php echo ($currentPage === 'about') ? 'aria-current="page"' : ''; ?>>Về chúng tôi</a></li>
                 </ul>
             </nav>
             
@@ -47,14 +48,18 @@
                     <a class="language-option" href="index_vi.php" lang="vi" aria-label="Tiếng Việt" aria-current="page"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40" width="28" height="19" role="img" aria-hidden="true"><rect width="60" height="40" fill="#da251d"/><polygon points="30,9 32.9,18 42.3,18 35,23.4 37.6,32.5 30,27.2 22.4,32.5 25,23.4 17.7,18 27.1,18" fill="#ff0"/></svg></a>
                 </div>
 
-
-            <?php if (isset($_SESSION['username'])): ?>
-            <div class="user-welcome" style="display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; font-size: 14px;">
-                <span style="color: #1e3a8a; font-weight: 500;">Xin chào, <strong><?php echo htmlspecialchars($_SESSION['username']); ?></strong>!</span>
-                <a href="logout.php" style="color: #dc3545 !important; background: #fee2e2 !important; padding: 4px 10px; border-radius: 4px; text-decoration: none; font-weight: bold;" class="btn-logout">Đăng xuất</a>
-            </div>
-            <?php endif; ?>
+                <!-- ĐIỀU KHIỂN ADMIN / KHÁCH -->
+                <div class="user-welcome" style="display: inline-flex; align-items: center; gap: 8px; margin-left: 10px; font-size: 14px;">
+                    <?php if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'manager'): ?>
+                        <?php $adminName = $_SESSION['username'] ?? 'admin'; ?>
+                        <span style="color: #1e3a8a; font-weight: 500;">Xin chào, <strong><?php echo htmlspecialchars($adminName); ?></strong>!</span>
+                        <a href="manage.php" style="color: #1d467d !important; background: #dbeafe !important; padding: 4px 10px; border-radius: 4px; text-decoration: none; font-weight: bold;">Quản lý EOI</a>
+                        <a href="logout.php" style="color: #dc3545 !important; background: #fee2e2 !important; padding: 4px 10px; border-radius: 4px; text-decoration: none; font-weight: bold;" class="btn-logout">Đăng xuất</a>
+                    <?php else: ?>
+                        <span style="color: #475569; font-weight: 500;">Khách</span>
+                        <a href="login.php" style="color: #1e3a8a !important; background: #e0e7ff !important; padding: 4px 10px; border-radius: 4px; text-decoration: none; font-weight: bold;">Đăng nhập Admin</a>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </header>
-

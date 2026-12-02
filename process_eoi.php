@@ -7,7 +7,6 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit();
 }
 
-
 $readPostString = function ($key) {
     return isset($_POST[$key]) && is_string($_POST[$key])
         ? stripslashes(trim($_POST[$key]))
@@ -26,7 +25,6 @@ $postcode      = $readPostString('postcode');
 $email         = $readPostString('email');
 $phone         = $readPostString('phone');
 $otherSkills   = $readPostString('otherSkills');
-
 
 $errors = [];
 $allowedSkills = [
@@ -62,6 +60,19 @@ $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
 
 if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
     $errors[] = "Job reference must be exactly 5 alphanumeric characters.";
+} else {
+    $jobCheck = $conn->prepare("SELECT job_reference FROM jobs WHERE job_reference = ? AND is_active = 1 LIMIT 1");
+    if (!$jobCheck) {
+        $errors[] = "Unable to verify job reference at the moment.";
+    } else {
+        $jobCheck->bind_param("s", $jobReference);
+        $jobCheck->execute();
+        $jobCheck->store_result();
+        if ($jobCheck->num_rows === 0) {
+            $errors[] = "Application rejected: Job reference '{$jobReference}' does not exist or is no longer active. Please re-enter a valid reference code.";
+        }
+        $jobCheck->close();
+    }
 }
 if (!preg_match('/^[A-Za-z]{1,20}$/', $firstName)) {
     $errors[] = "First name must contain 1 to 20 letters only.";
@@ -104,7 +115,6 @@ if (!preg_match('/^[0-9]{8,12}$/', $phone)) {
     $errors[] = "Phone number must be 8 to 12 digits with no spaces.";
 }
 
-
 $cvPath = null;
 if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     if ($_FILES['cv']['error'] === UPLOAD_ERR_OK) {
@@ -130,7 +140,6 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     }
 }
 
-
 if (!empty($errors)) {
     echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Please fix the following errors:</h2><ul>";
@@ -140,7 +149,6 @@ if (!empty($errors)) {
     echo "</ul><p><a href='javascript:history.back()'>← Go back and fix</a></p></body></html>";
     exit();
 }
-
 
 $sql = "INSERT INTO eoi (
             job_reference, first_name, last_name, dob, gender,

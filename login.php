@@ -1,36 +1,62 @@
 <?php
 session_start();
-require_once("settings.php");
+require_once "settings.php";
 
+// Nếu khách bấm "Continue to Home Page"
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['continue_guest'])) {
+    unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['role']);
+    $_SESSION['guest_mode'] = true;
+    header("Location: index_en.php");
+    exit();
+}
+
+// Nếu đã đăng nhập đúng quyền manager thì vào thẳng manage.php
+if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'manager') {
+    header("Location: manage.php");
+    exit();
+}
 
 $error = "";
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $user = trim($_POST['username']);
-    $pass = $_POST['password'];
-    if (empty($user) || empty($pass)) {
-        $error = "Please enter a username and password.";
-    } else {
-        $sql = "SELECT id, username, password FROM users WHERE username = ? OR email = ?";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("ss", $user, $user);
-        $stmt->execute();
-        $result = $stmt->get_result();
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
+    $user = trim($_POST['username'] ?? '');
+    $pass = $_POST['password'] ?? '';
 
-        if ($result->num_rows == 1) {
-            $row = $result->fetch_assoc();
-            
-            if (password_verify($pass, $row['password'])) {
-                
-                $_SESSION['user_id'] = $row['id'];
-                $_SESSION['username'] = $row['username'];
-                header("Location:index_en.php");
-                exit();
-            } else {
-                $error = "Invalid password. Please try again.";
-            }
+    if ($user === '' || $pass === '') {
+        $error = "Please enter both admin username/email and password.";
+    } else {
+        $sql = "SELECT id, username, password, role FROM users WHERE username = ? OR email = ? LIMIT 1";
+        $stmt = $conn->prepare($sql);
+
+        if (!$stmt) {
+            $error = "Database error: " . htmlspecialchars($conn->error);
         } else {
-            $error = "Invalid username or email. Please try again.";
+            $stmt->bind_param("ss", $user, $user);
+            $stmt->execute();
+            $result = $stmt->get_result();
+
+            if ($result && $result->num_rows === 1) {
+                $row = $result->fetch_assoc();
+
+                if (!password_verify($pass, $row['password'])) {
+                    $error = "Invalid password. Please try again.";
+                } elseif ($row['role'] !== 'manager') {
+                    $error = "This login portal is restricted to Admin (manager) accounts only.";
+                } else {
+                    session_regenerate_id(true);
+                    unset($_SESSION['guest_mode']);
+                    $_SESSION['user_id']  = (int)$row['id'];
+                    $_SESSION['username'] = $row['username'];
+                    $_SESSION['role']     = $row['role'];
+
+                    header("Location: manage.php");
+                    exit();
+                }
+            } else {
+                $error = "Admin account not found.";
+            }
+
+            $stmt->close();
         }
     }
 }
@@ -40,42 +66,93 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - EduTechies</title>
-    <link rel="stylesheet" href="./styles/styles.css">
+    <title>Admin Login - EduTechies</title>
+    <link rel="stylesheet" href="styles/styles.css">
     <style>
-        body { display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f0f4f8; margin: 0; }
-        .auth-card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 360px; }
-        .auth-card h2 { text-align: center; color: #1e3a8a; margin-bottom: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
-        .form-group input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-        .btn-submit { width: 100%; padding: 10px; background: #1e3a8a; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
-        .btn-submit:hover { background: #1d4ed8; }
-        .error { color: #dc3545; background: #f8d7da; padding: 8px; border-radius: 4px; margin-bottom: 15px; font-size: 14px; text-align: center; }
-        .link-text { text-align: center; margin-top: 15px; font-size: 14px; }
+        .admin-login-wrap {
+            max-width: 440px;
+            margin: 70px auto;
+            padding: 28px;
+            border-radius: 20px;
+        }
+        .admin-login-wrap h1 {
+            margin: 0 0 8px;
+            font-size: 1.75rem;
+        }
+        .admin-login-wrap p.desc {
+            margin: 0 0 20px;
+            opacity: 0.85;
+        }
+        .field-group {
+            margin-bottom: 16px;
+        }
+        .field-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+        .field-group input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .btn-row {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .btn-guest {
+            width: 100%;
+            background: transparent;
+            color: inherit;
+            border: 1px solid currentColor;
+            padding: 10px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .alert-error {
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: rgba(220, 53, 69, 0.16);
+            border: 1px solid rgba(220, 53, 69, 0.5);
+            color: #9e1c28;
+            margin-bottom: 16px;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
-    <div class="auth-card">
-        <h2>Account Login</h2>
-        
-        <?php if (!empty($error)) echo "<div class='error'>$error</div>"; ?>
-        
-        <form action="login.php" method="POST">
-            <div class="form-group">
-                <label>Username or Email</label>
-                <input type="text" name="username" required>
-            </div>
-            <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" required>
-            </div>
-            <button type="submit" class="btn-submit">Login</button>
-        </form>
-        
-        <div class="link-text">
-            No account? <a href="signup.php">Sign up now</a>
-        </div>
-    </div>
+    <main id="main" class="page-main">
+        <section class="admin-login-wrap glass-panel">
+            <p class="eyebrow">Administration Portal</p>
+            <h1>Admin Sign In</h1>
+            <p class="desc">Sign in with a manager account to manage EOI applications, or continue as a guest to browse the website.</p>
+
+            <?php if ($error !== ""): ?>
+                <div class="alert-error" role="alert"><?php echo htmlspecialchars($error); ?></div>
+            <?php endif; ?>
+
+            <form method="post" action="login.php">
+                <div class="field-group">
+                    <label for="username">Admin Username or Email</label>
+                    <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($user ?? ''); ?>" autocomplete="username" required>
+                </div>
+
+                <div class="field-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" autocomplete="current-password" required>
+                </div>
+
+                <div class="btn-row">
+                    <button type="submit" name="admin_login" class="button button-primary">Sign In as Admin</button>
+                </div>
+            </form>
+
+            <form method="post" action="login.php" class="btn-row" style="margin-top: 12px;">
+                <button type="submit" name="continue_guest" class="btn-guest" formnovalidate>Continue to Home Page</button>
+            </form>
+        </section>
+    </main>
 </body>
 </html>

@@ -1,9 +1,9 @@
 ﻿<?php 
-session_start(); 
-if (!isset($_SESSION['user_id'])) { 
-    header("Location: login.php"); 
-    exit(); 
-} 
+session_start();
+if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
+    header("Location: login.php");
+    exit();
+}
 $active_page = 'about';
 include 'header_vi.inc';
 ?>
