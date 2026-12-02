@@ -2,7 +2,7 @@
 $host = "localhost";
 $username = "root";
 $password = "";
-$dbname = "user_system";
+$dbname = "edutechies";
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -15,4 +15,6 @@ try {
     http_response_code(500);
     exit("Something went wrong. Please try again later.");
 }
+
+$conn->set_charset("utf8mb4");
 ?>

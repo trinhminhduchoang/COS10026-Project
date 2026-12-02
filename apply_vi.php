@@ -1,9 +1,5 @@
 <?php 
 session_start(); 
-require_once 'security.php';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  require __DIR__ . '/process_eoi.php';
-}
 if (!isset($_SESSION['user_id'])) { 
     header("Location: login.php"); 
     exit(); 

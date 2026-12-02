@@ -1,47 +1,36 @@
 2<?php
 session_start();
-require_once("security.php");
 require_once("settings.php");
 
 
 $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $userInput = $_POST['username'] ?? null;
-    $pass = $_POST['password'] ?? null;
-    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
-        $error = "Please refresh the page and try again.";
-    } elseif (!is_string($userInput) || !is_string($pass)) {
-        $error = "Invalid username or password.";
+    $user = trim($_POST['username']);
+    $pass = $_POST['password'];
+    if (empty($user) || empty($pass)) {
+        $error = "Please enter a username and password.";
     } else {
-        $user = trim($userInput);
-        if ($user === '' || $pass === '' || strlen($user) > 254 || strlen($pass) > 72) {
-            $error = "Invalid username or password.";
-        } else {
-            try {
-                $sql = "SELECT id, username, password FROM users WHERE username = ? OR email = ?";
-                $stmt = $conn->prepare($sql);
-                $stmt->bind_param("ss", $user, $user);
-                $stmt->execute();
-                $result = $stmt->get_result();
+        $sql = "SELECT id, username, password FROM users WHERE username = ? OR email = ?";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("ss", $user, $user);
+        $stmt->execute();
+        $result = $stmt->get_result();
 
-                if ($result->num_rows === 1) {
-                    $row = $result->fetch_assoc();
-                    if (password_verify($pass, $row['password'])) {
-                        session_regenerate_id(true);
-                        $_SESSION['user_id'] = $row['id'];
-                        $_SESSION['username'] = $row['username'];
-                        header("Location: index.php");
-                        exit();
-                    }
-                }
-
-                $error = "Invalid username or password.";
-                $stmt->close();
-            } catch (mysqli_sql_exception $exception) {
-                error_log("Login database error: " . $exception->getMessage());
-                $error = "Login could not be completed. Please try again.";
+        if ($result->num_rows == 1) {
+            $row = $result->fetch_assoc();
+            
+            if (password_verify($pass, $row['password'])) {
+                
+                $_SESSION['user_id'] = $row['id'];
+                $_SESSION['username'] = $row['username'];
+                header("Location:index_en.php");
+                exit();
+            } else {
+                $error = "Invalid password. Please try again.";
             }
+        } else {
+            $error = "Invalid username or email. Please try again.";
         }
     }
 }
@@ -51,29 +40,69 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - EduTechies</title>
-    <link rel="stylesheet" href="./styles/styles.css">
+    <title>Admin Login - EduTechies</title>
+    <link rel="stylesheet" href="styles/styles.css">
     <style>
-        body { display: flex; justify-content: center; align-items: center; height: 100vh; background-color: #f0f4f8; margin: 0; }
-        .auth-card { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 360px; }
-        .auth-card h2 { text-align: center; color: #1e3a8a; margin-bottom: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
-        .form-group input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
-        .btn-submit { width: 100%; padding: 10px; background: #1e3a8a; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
-        .btn-submit:hover { background: #1d4ed8; }
-        .error { color: #dc3545; background: #f8d7da; padding: 8px; border-radius: 4px; margin-bottom: 15px; font-size: 14px; text-align: center; }
-        .link-text { text-align: center; margin-top: 15px; font-size: 14px; }
+        .admin-login-wrap {
+            max-width: 440px;
+            margin: 70px auto;
+            padding: 28px;
+            border-radius: 20px;
+        }
+        .admin-login-wrap h1 {
+            margin: 0 0 8px;
+            font-size: 1.75rem;
+        }
+        .admin-login-wrap p.desc {
+            margin: 0 0 20px;
+            opacity: 0.85;
+        }
+        .field-group {
+            margin-bottom: 16px;
+        }
+        .field-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+        }
+        .field-group input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .btn-row {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .btn-guest {
+            width: 100%;
+            background: transparent;
+            color: inherit;
+            border: 1px solid currentColor;
+            padding: 10px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .alert-error {
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: rgba(220, 53, 69, 0.16);
+            border: 1px solid rgba(220, 53, 69, 0.5);
+            color: #9e1c28;
+            margin-bottom: 16px;
+            font-weight: 600;
+        }
     </style>
 </head>
 <body>
     <div class="auth-card">
         <h2>Account Login</h2>
         
-        <?php if (!empty($error)) echo "<div class='error'>" . htmlspecialchars($error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</div>"; ?>
+        <?php if (!empty($error)) echo "<div class='error'>$error</div>"; ?>
         
         <form action="login.php" method="POST">
-            <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
             <div class="form-group">
                 <label>Username or Email</label>
                 <input type="text" name="username" required>

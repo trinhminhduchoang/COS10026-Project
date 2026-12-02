@@ -14,55 +14,30 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit();
 }
 
-if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
-    http_response_code(403);
-    $applicationErrors = ['_form' => "Please refresh the page and try again."];
-    return;
-}
 
-require_once "settings.php";
+$jobReference  = isset($_POST['jobReference']) ? strtoupper(trim($_POST['jobReference'])) : '';
+$firstName     = isset($_POST['firstName']) ? trim($_POST['firstName']) : '';
+$lastName      = isset($_POST['lastName']) ? trim($_POST['lastName']) : '';
+$dateOfBirth   = isset($_POST['dateOfBirth']) ? trim($_POST['dateOfBirth']) : '';
+$gender        = isset($_POST['gender']) ? trim($_POST['gender']) : '';
+$streetAddress = isset($_POST['streetAddress']) ? trim($_POST['streetAddress']) : '';
+$suburb        = isset($_POST['suburb']) ? trim($_POST['suburb']) : '';
+$state         = isset($_POST['state']) ? trim($_POST['state']) : '';
+$postcode      = isset($_POST['postcode']) ? trim($_POST['postcode']) : '';
+$email         = isset($_POST['email']) ? trim($_POST['email']) : '';
+$phone         = isset($_POST['phone']) ? trim($_POST['phone']) : '';
+$otherSkills   = isset($_POST['otherSkills']) ? trim($_POST['otherSkills']) : '';
+
+
+$skillsArr = (isset($_POST['skills']) && is_array($_POST['skills'])) ? $_POST['skills'] : [];
+$skillsStr = implode(", ", array_map('trim', $skillsArr));
+
 
 $errors = [];
-$readPostString = static function (string $key) use (&$errors): string {
-    if (!isset($_POST[$key]) || !is_string($_POST[$key])) {
-        $errors[$key] = "Please check this field and try again.";
-        return '';
-    }
-
-    return trim($_POST[$key]);
-};
-
-$jobReference = strtoupper($readPostString('jobReference'));
-$firstName = $readPostString('firstName');
-$lastName = $readPostString('lastName');
-$dateOfBirth = $readPostString('dateOfBirth');
-$gender = $readPostString('gender');
-$streetAddress = $readPostString('streetAddress');
-$suburb = $readPostString('suburb');
-$state = strtoupper($readPostString('state'));
-$postcode = $readPostString('postcode');
-$email = $readPostString('email');
-$phone = $readPostString('phone');
-if (array_key_exists('otherSkills', $_POST) && !is_string($_POST['otherSkills'])) {
-    $errors['otherSkills'] = "Please check this field and try again.";
-    $otherSkills = '';
-} else {
-    $otherSkills = isset($_POST['otherSkills']) ? trim($_POST['otherSkills']) : '';
-}
-
 $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
-$validJobReferences = ['ED105', 'UX204', 'UX307', 'ED412'];
-$validSkills = [
-    'web-development',
-    'accessible-design',
-    'learning-design',
-    'user-research',
-    'content-writing',
-    'project-management',
-];
 
-if (!in_array($jobReference, $validJobReferences, true)) {
-    $errors['jobReference'] = "Enter a job code shown on the Careers page.";
+if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
+    $errors[] = "Job reference must be exactly 5 alphanumeric characters.";
 }
 if (preg_match("/\A[\p{L}][\p{L} .'-]{0,39}\z/u", $firstName) !== 1) {
     $errors['firstName'] = "Use 1 to 40 letters for your first name. Spaces, periods, hyphens, and apostrophes are okay.";
@@ -122,44 +97,15 @@ if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 if (!preg_match('/^[0-9]{8,12}$/', $phone)) {
     $errors['phone'] = "Enter a phone number using 8 to 12 digits, with no spaces.";
 }
-if ($textLength($otherSkills) > 2000) {
-    $errors['otherSkills'] = "Keep your other skills or experience to 2000 characters or fewer.";
-}
 
-$skillsArr = [];
-if (isset($_POST['skills'])) {
-    if (!is_array($_POST['skills']) || count($_POST['skills']) > count($validSkills)) {
-        $errors['skills'] = "Please choose skills from the list.";
-    } else {
-        foreach ($_POST['skills'] as $skill) {
-            if (!is_string($skill) || !in_array($skill, $validSkills, true)) {
-                $errors['skills'] = "Please choose skills from the list.";
-                $skillsArr = [];
-                break;
-            }
-            $skillsArr[] = $skill;
-        }
-    }
-}
-$skillsArr = array_values(array_unique($skillsArr));
-$skillsStr = implode(", ", $skillsArr);
 
-$upload = null;
-if (isset($_FILES['cv'])) {
-    $file = $_FILES['cv'];
-    if (!is_array($file) || !isset($file['error']) || !is_int($file['error'])) {
-        $errors['cv'] = "We couldn't read the selected CV. Please choose it again.";
-    } elseif ($file['error'] !== UPLOAD_ERR_NO_FILE) {
-        if (
-            $file['error'] !== UPLOAD_ERR_OK
-            || !isset($file['tmp_name'], $file['size'])
-            || !is_string($file['tmp_name'])
-            || !is_int($file['size'])
-            || $file['size'] < 1
-            || $file['size'] > 5 * 1024 * 1024
-            || !is_uploaded_file($file['tmp_name'])
-        ) {
-            $errors['cv'] = "Choose a CV file smaller than 5 MB and try again.";
+$cvPath = null;
+if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if ($_FILES['cv']['error'] === UPLOAD_ERR_OK) {
+        $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+        $ext = strtolower(pathinfo($_FILES['cv']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, $allowedExt, true)) {
+            $errors[] = "CV file must be a PDF or image (JPG, PNG, WEBP).";
         } else {
             $fileInfo = finfo_open(FILEINFO_MIME_TYPE);
             $mimeType = $fileInfo ? finfo_file($fileInfo, $file['tmp_name']) : false;
@@ -182,84 +128,65 @@ if (isset($_FILES['cv'])) {
                 ];
             }
         }
+    } else {
+        $errors[] = "Error uploading CV file.";
     }
 }
 
-if ($errors) {
-    $applicationErrors = $errors;
-    return;
+
+if (!empty($errors)) {
+    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
+    echo "<h2>Please fix the following errors:</h2><ul>";
+    foreach ($errors as $error) {
+        echo "<li>" . htmlspecialchars($error) . "</li>";
+    }
+    echo "</ul><p><a href='javascript:history.back()'>← Go back and fix</a></p></body></html>";
+    exit();
 }
 
-$cvPath = null;
-$savedFilePath = null;
-if ($upload !== null) {
-    $uploadDirectory = getenv('APP_PRIVATE_UPLOAD_DIR');
-    if ($uploadDirectory === false || $uploadDirectory === '') {
-        $uploadDirectory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'private_uploads';
-    }
-
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0700, true) && !is_dir($uploadDirectory)) {
-        http_response_code(500);
-        $applicationErrors = ['cv' => "We couldn't save your CV. Please try again."];
-        return;
-    }
-
-    try {
-        $fileName = bin2hex(random_bytes(16)) . '.' . $upload['extension'];
-    } catch (Throwable $exception) {
-        error_log("CV filename generation error: " . $exception->getMessage());
-        http_response_code(500);
-        $applicationErrors = ['cv' => "We couldn't save your CV. Please try again."];
-        return;
-    }
-
-    $savedFilePath = rtrim($uploadDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $fileName;
-    if (!move_uploaded_file($upload['temporary_path'], $savedFilePath)) {
-        http_response_code(500);
-        $applicationErrors = ['cv' => "We couldn't save your CV. Please try again."];
-        return;
-    }
-    $cvPath = $fileName;
-}
 
 $sql = "INSERT INTO eoi (
             job_reference, first_name, last_name, dob, gender,
             street, suburb, state, postcode, email, phone,
-            skills, other_skills, cv_path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            other_skills, cv_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-try {
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param(
-        "ssssssssssssss",
-        $jobReference,
-        $firstName,
-        $lastName,
-        $dateOfBirth,
-        $gender,
-        $streetAddress,
-        $suburb,
-        $state,
-        $postcode,
-        $email,
-        $phone,
-        $skillsStr,
-        $otherSkills,
-        $cvPath
-    );
-    $stmt->execute();
-    $eoiNumber = $stmt->insert_id;
-    $stmt->close();
-} catch (mysqli_sql_exception $exception) {
-    if ($savedFilePath !== null && is_file($savedFilePath)) {
-        unlink($savedFilePath);
-    }
-    error_log("EOI database error: " . $exception->getMessage());
-    http_response_code(500);
-    $applicationErrors = ['_form' => "We couldn't submit your application. Please try again."];
-    return;
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    die("Database prepare error: " . htmlspecialchars($conn->error));
 }
 
+$stmt->bind_param(
+    "ssssssssssssss",
+    $jobReference,
+    $firstName,
+    $lastName,
+    $dateOfBirth,
+    $gender,
+    $streetAddress,
+    $suburb,
+    $state,
+    $postcode,
+    $email,
+    $phone,
+    $skillsStr,
+    $otherSkills,
+    $cvPath
+);
+
+if ($stmt->execute()) {
+    $eoiNumber = $stmt->insert_id;
+    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
+    echo "<h2>Application Submitted Successfully!</h2>";
+    echo "<p>Thank you, <strong>" . htmlspecialchars($firstName . " " . $lastName) . "</strong>.</p>";
+    echo "<p>Your EOI Reference Number is: <strong>#" . (int)$eoiNumber . "</strong></p>";
+    echo "<p><a href='index_en.php'>Return to Home</a> | <a href='manage.php'>Manage Applications</a></p>";
+    echo "</body></html>";
+} else {
+    echo "Database insert error: " . htmlspecialchars($stmt->error);
+}
+
+$stmt->close();
 $conn->close();
 ?>
 <!DOCTYPE html>
