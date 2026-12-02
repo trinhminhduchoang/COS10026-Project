@@ -8,7 +8,7 @@ require_once dirname(__DIR__) . '/settings.php';
 
 $username = 'admin';
 $email = 'admin@edutechies.local';
-$passwordHash = password_hash('admin', PASSWORD_DEFAULT);
+$passwordHash = password_hash('admin', PASSWORD_DEFAULT); // mã hóa mk
 
 $check = $conn->prepare('SELECT id FROM users WHERE username = ? OR email = ?');
 if (!$check) {

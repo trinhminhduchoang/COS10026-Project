@@ -9,8 +9,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['continue_guest'])) {
         http_response_code(403);
         die("Invalid or expired security token.");
     }
-    unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['role']);
-    $_SESSION['guest_mode'] = true;
+    unset($_SESSION['user_id'], $_SESSION['username'], $_SESSION['role']);//Delete all the old session
+    $_SESSION['guest_mode'] = true;//guest_mode true => go straight into index page
     header("Location: index_en.php");
     exit();
 }
@@ -23,7 +23,7 @@ if (isset($_SESSION['user_id']) && ($_SESSION['role'] ?? '') === 'manager') {
 
 $error = "";
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) { //Kiểm tra csrf_token_is_valid() để đảm bảo form được gửi từ chính trang web
     if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
         http_response_code(403);
         die("Invalid or expired security token.");
@@ -31,7 +31,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
     $user = trim($_POST['username'] ?? '');
     $pass = $_POST['password'] ?? '';
 
-    if ($user === '' || $pass === '') {
+    if ($user === '' || $pass === '') { //kiểm tra xem có rỗng k
         $error = "Please enter both admin username/email and password.";
     } else {
         $sql = "SELECT id, username, password, role FROM users WHERE username = ? OR email = ? LIMIT 1";
@@ -47,16 +47,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST['admin_login'])) {
             if ($result && $result->num_rows === 1) {
                 $row = $result->fetch_assoc();
 
-                if (!password_verify($pass, $row['password'])) {
+                if (!password_verify($pass, $row['password'])) { //đối chiếu mk đẫ dc mã hóa
                     $error = "Invalid password. Please try again.";
-                } elseif ($row['role'] !== 'manager') {
+                } elseif ($row['role'] !== 'manager') { //Kiểm tra vai trò
                     $error = "This login portal is restricted to Admin (manager) accounts only.";
                 } else {
-                    session_regenerate_id(true);
-                    unset($_SESSION['guest_mode']);
+                    session_regenerate_id(true); //đổi Session ID mới chống tấn công Session Fixation (kẻ xấu ép nạn nhân dùng một Session ID biết trước rồi chiếm quyền sau khi nạn nhân đăng nhập)
+                    unset($_SESSION['guest_mode']); //xóa guest mode
                     $_SESSION['user_id']  = (int)$row['id'];
                     $_SESSION['username'] = $row['username'];
-                    $_SESSION['role']     = $row['role'];
+                    $_SESSION['role']     = $row['role']; //lưu 3 cái vào session rồi chuyển sang trang manage
 
                     header("Location: manage.php");
                     exit();

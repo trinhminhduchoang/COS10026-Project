@@ -3,13 +3,13 @@ session_start();
 require_once "settings.php";
 require_once "security.php";
 
-// Kiểm tra đăng nhập
+// Kiểm tra đăng nhập nếu chx c0 session id thì cho cook ve login.php
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
 }
 
-// Kiểm tra quyền manager từ database
+// Kiểm tra quyền manager từ database bảng users coi tk có role manager ko
 $roleStmt = $conn->prepare("SELECT role FROM users WHERE id = ?");
 if (!$roleStmt) {
     die("Unable to verify your account.");
@@ -19,7 +19,7 @@ $roleStmt->execute();
 $roleRes = $roleStmt->get_result()->fetch_assoc();
 $roleStmt->close();
 
-if (!$roleRes || $roleRes['role'] !== 'manager') {
+if (!$roleRes || $roleRes['role'] !== 'manager') { // khác role manager thì từ chosi
     die("Access denied. Manager role required. <a href='index_en.php'>Return Home</a>");
 }
 
@@ -43,7 +43,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'updat
     exit();
 }
 
-// 2. Xóa toàn bộ EOI theo Job Reference
+// 2. Xóa EOI theo Job Reference (chặn xóa nếu còn đơn New hoặc Current chưa xử lý xong)
 if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'delete_by_job') {
     if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
         http_response_code(403);
@@ -51,16 +51,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST['action'] ?? '') === 'delet
     }
     $delJobRef = strtoupper(trim($_POST['delete_job_ref'] ?? ''));
     if (preg_match('/^[A-Za-z0-9]{5}$/', $delJobRef)) {
+        // Đếm các đơn của mã job này đang ở trạng thái New hoặc Current (chưa chốt Final)
+        $chk = $conn->prepare("SELECT COUNT(*) AS pending_count FROM eoi WHERE job_reference = ? AND status != 'Final'");
+        if ($chk) {
+            $chk->bind_param("s", $delJobRef);
+            $chk->execute();
+            $pendingRow = $chk->get_result()->fetch_assoc();
+            $chk->close();
+
+            $pendingCount = (int)($pendingRow['pending_count'] ?? 0);
+            if ($pendingCount > 0) {
+                // Lưu thông báo chặn xóa vào session rồi quay lại trang manage.php
+                $_SESSION['manage_notice'] = "Cannot delete {$delJobRef}: there are still {$pendingCount} unprocessed application(s) (New/Current).";
+                header("Location: manage.php");
+                exit();
+            }
+        }
+
+        // Chỉ thực hiện xóa khi không còn đơn nào chưa xử lý xong
         $del = $conn->prepare("DELETE FROM eoi WHERE job_reference = ?");
         if ($del) {
             $del->bind_param("s", $delJobRef);
             $del->execute();
+            $deletedCount = $del->affected_rows;
             $del->close();
+            // Lưu số đơn đã xóa để hiển thị sau khi redirect
+            $_SESSION['manage_notice'] = "Deleted {$deletedCount} application(s) for Job Ref {$delJobRef}.";
         }
     }
     header("Location: manage.php");
     exit();
 }
+
+// Lấy thông báo từ session (nếu có) rồi xóa ngay để tránh hiện lại khi F5
+$notice = $_SESSION['manage_notice'] ?? '';
+unset($_SESSION['manage_notice']);
 
 // 3. Lọc & lấy danh sách EOI kèm kỹ năng từ bảng eoi_skills + skills
 $filterJobRef = isset($_GET['job_ref']) ? strtoupper(trim($_GET['job_ref'])) : '';
@@ -110,6 +135,7 @@ $result = $stmt->get_result();
         body { font-family: Arial, sans-serif; margin: 24px; background: #eef4fc; color: #1d2c45; }
         .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
         .card { background: #fff; padding: 18px; border-radius: 12px; box-shadow: 0 4px 14px rgba(29, 70, 125, 0.1); margin-bottom: 20px; }
+        .notice-box { padding: 12px 16px; background: #e8f1fc; border-left: 4px solid #2c5b97; font-weight: bold; } /* Style cho khung thông báo kết quả xóa */
         .row-forms { display: flex; gap: 20px; flex-wrap: wrap; justify-content: space-between; }
         form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         input, select, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #b5c6dd; font-size: 14px; }
@@ -129,6 +155,11 @@ $result = $stmt->get_result();
             <a href="logout.php">Logout</a>
         </div>
     </div>
+
+    <?php if ($notice !== ''): ?>
+        <!-- Hiển thị thông báo khi bị chặn xóa hoặc sau khi xóa thành công -->
+        <div class="card notice-box"><?php echo htmlspecialchars($notice, ENT_QUOTES, 'UTF-8'); ?></div>
+    <?php endif; ?>
 
     <div class="card row-forms">
         <form class="inline" method="GET" action="manage.php">

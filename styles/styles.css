@@ -112,7 +112,7 @@ textarea:focus-visible {
 
 .header-inner {
   display: grid;
-  grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
+  grid-template-columns: 1fr auto 1fr;
   width: min(1500px, 96%);
   min-height: 75px;
   gap: 14px;

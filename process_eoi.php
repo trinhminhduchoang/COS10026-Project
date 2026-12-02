@@ -3,23 +3,23 @@ session_start();
 require_once "settings.php";
 require_once "security.php";
 
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+if ($_SERVER["REQUEST_METHOD"] !== "POST") { //k phải post thì đẩy về lại apply
     header("Location: apply_en.php");
     exit();
 }
 
-if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) { //sai token thì trả mã lỗi HTTP 403
     http_response_code(403);
     die("Invalid or expired security token.");
 }
 
-$readPostString = function ($key) {
-    return isset($_POST[$key]) && is_string($_POST[$key])
-        ? stripslashes(trim($_POST[$key]))
+$readPostString = function ($key) { //Đọc & làm sạch dữ liệu đầu vào
+    return isset($_POST[$key]) && is_string($_POST[$key]) 
+        ? stripslashes(trim($_POST[$key])) //trim() cắt khoảng trắng đầu/cuối, stripslashes() loại bỏ ký tự escape thừa
         : '';
 };
 
-$jobReference  = strtoupper($readPostString('jobReference'));
+$jobReference  = strtoupper($readPostString('jobReference')); //ép chữ in hoa
 $firstName     = $readPostString('firstName');
 $lastName      = $readPostString('lastName');
 $dateOfBirth   = $readPostString('dateOfBirth');
@@ -58,13 +58,13 @@ if (isset($_POST['skills'])) {
             }
             $skillsArr[] = $skill;
         }
-        $skillsArr = array_values(array_unique($skillsArr));
+        $skillsArr = array_values(array_unique($skillsArr)); //array_unique() để tránh chọn trùng
     }
 }
 
 $validStates = ['VIC', 'NSW', 'QLD', 'NT', 'WA', 'SA', 'TAS', 'ACT'];
 
-if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
+if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) { //Kiểm tra đúng 5 ký tự chữ/số
     $errors['job-reference'] = "Job reference must be exactly 5 alphanumeric characters.";
 } else {
     $jobCheck = $conn->prepare("SELECT job_reference FROM jobs WHERE job_reference = ? AND is_active = 1 LIMIT 1");
@@ -80,17 +80,17 @@ if (!preg_match('/^[A-Za-z0-9]{5}$/', $jobReference)) {
         $jobCheck->close();
     }
 }
-if (!preg_match('/^[A-Za-z]{1,20}$/', $firstName)) {
+if (!preg_match('/^[A-Za-z]{1,20}$/', $firstName)) { //1–20 ký tự chữ cái
     $errors['first-name'] = "First name must contain 1 to 20 English letters only.";
 }
-if (!preg_match('/^[A-Za-z]{1,20}$/', $lastName)) {
+if (!preg_match('/^[A-Za-z]{1,20}$/', $lastName)) { //1–20 ký tự chữ cái
     $errors['last-name'] = "Last name must contain 1 to 20 English letters only.";
 }
 if ($dateOfBirth === '') {
     $errors['date-of-birth'] = "Date of birth is required.";
 } else {
-    $dobObj = DateTime::createFromFormat('Y-m-d', $dateOfBirth);
-    $dobObjErrors = DateTime::getLastErrors();
+    $dobObj = DateTime::createFromFormat('Y-m-d', $dateOfBirth); //đúng định dạng Y-m-d
+    $dobObjErrors = DateTime::getLastErrors(); //chặn ngày ảo
     if (!$dobObj || ($dobObjErrors && ($dobObjErrors['warning_count'] || $dobObjErrors['error_count']))) {
         $errors['date-of-birth'] = "Invalid date of birth format.";
     } else {
@@ -100,7 +100,7 @@ if ($dateOfBirth === '') {
         }
     }
 }
-if (!in_array($gender, ['female', 'male', 'prefer-not-to-say'], true)) {
+if (!in_array($gender, ['female', 'male', 'prefer-not-to-say'], true)) { //đối chiếu vs bảng dsach hợp lệ
     $errors['gender'] = "Please select a valid gender option.";
 }
 if ($streetAddress === '' || strlen($streetAddress) > 40) {
@@ -122,10 +122,10 @@ if (!preg_match('/^[0-9]{8,12}$/', $phone)) {
     $errors['phone'] = "Phone number must be 8 to 12 digits with no spaces.";
 }
 
-$cvPath = null;
+$cvPath = null; //Chỉ xử lý khi người dùng có tải file lên (UPLOAD_ERR_NO_FILE là bỏ qua vì CV không bắt buộc).
 if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     if ($_FILES['cv']['error'] === UPLOAD_ERR_OK) {
-        $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
+        $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'webp']; //check đuôi file
         $ext = strtolower(pathinfo($_FILES['cv']['name'], PATHINFO_EXTENSION));
         if (!in_array($ext, $allowedExt, true)) {
             $errors['cv-upload'] = "CV file must be a PDF or image (JPG, PNG, WEBP).";
@@ -134,7 +134,7 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
             if (!is_dir($uploadDir)) {
                 mkdir($uploadDir, 0755, true);
             }
-            $newFileName = uniqid("cv_", true) . "." . $ext;
+            $newFileName = uniqid("cv_", true) . "." . $ext; //Đổi tên file trc khi lưu vào uploads/ đê tránh 2 file trùng tên nhau
             $targetFile = $uploadDir . $newFileName;
             if (move_uploaded_file($_FILES['cv']['tmp_name'], $targetFile)) {
                 $cvPath = $targetFile;
@@ -147,11 +147,14 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
     }
 }
 
+//Nếu mảng $errors không rỗng, lưu danh sách lỗi vào $_SESSION['eoi_errors']
 if (!empty($errors)) {
-    $_SESSION['eoi_errors'] = $errors;
-    $_SESSION['eoi_old'] = $_POST;
-    $firstField = array_key_first($errors);
-    header("Location: apply_en.php#" . rawurlencode($firstField));
+    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
+    echo "<h2>Please fix the following fields:</h2><ul>";
+    foreach ($errors as $error) {
+        echo "<li>" . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . "</li>";
+    }
+    echo "</ul><p><a href='javascript:history.back()'>← Go back and fix</a></p></body></html>";
     exit();
 }
 
@@ -168,9 +171,9 @@ if (!$stmt) {
     exit();
 }
 
-$conn->begin_transaction();
+$conn->begin_transaction(); //Lưu dữ liệu bằng Database Transaction
 $stmt->bind_param(
-    "sssssssssssss",
+    "sssssssssssss", //13 chữ s = 13 string
     $jobReference,
     $firstName,
     $lastName,
@@ -194,13 +197,13 @@ if (!$stmt->execute()) {
     exit();
 }
 
-$eoiNumber = $stmt->insert_id;
+$eoiNumber = $stmt->insert_id; //lấy khóa chính vừa sinh ra
 $skillStmt = $conn->prepare(
     "INSERT INTO eoi_skills (EOInumber, skill_id)
-     SELECT ?, skill_id FROM skills WHERE skill_code = ?"
-);
+     SELECT ?, skill_id FROM skills WHERE skill_code = ?" //nối mã đơn với từng kỹ năng
+); //Nếu tất cả thành công thì gọi $conn->commit() ở dưới và hiển thị số EOInumber
 if (!$skillStmt) {
-    $conn->rollback();
+    $conn->rollback(); //bất kỳ bước nào lỗi thì gọi $conn->rollback() để hủy toàn bộ, không để lại dữ liệu rác nửa vời.
     $_SESSION['eoi_errors'] = ['submit' => 'Your application could not be saved. Please try again.'];
     $_SESSION['eoi_old'] = $_POST;
     header("Location: apply_en.php#submit");
@@ -219,11 +222,17 @@ foreach ($skillsArr as $skillCode) {
 }
 
 if ($conn->commit()) {
-    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;\">";
+    $isManager = isset($_SESSION['user_id']) && (($_SESSION['role'] ?? '') === 'manager');
+    $linksHtml = "<a href='index_en.php'>Return to Home</a>";
+    if ($isManager) {
+        $linksHtml .= " | <a href='manage.php'>Manage Applications</a>";
+    }
+
+    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
     echo "<h2>Application Submitted Successfully!</h2>";
     echo "<p>Thank you, <strong>" . htmlspecialchars($firstName . " " . $lastName) . "</strong>.</p>";
     echo "<p>Your EOI Reference Number is: <strong>#" . (int)$eoiNumber . "</strong></p>";
-    echo "<p><a href='index_en.php'>Return to Home</a> | <a href='manage.php'>Manage Applications</a></p>";
+    echo "<p>" . $linksHtml . "</p>";
     echo "</body></html>";
 } else {
     $conn->rollback();
