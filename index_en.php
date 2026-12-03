@@ -1,4 +1,4 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
@@ -75,10 +75,11 @@ include 'header_en.inc';
                 <div class="search-controls">
                     <div class="search-input-wrapper">
                         <svg class="search-input-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-                        <input id="job-search" name="q" type="search" placeholder="Try “developer” or “design”">
+                        <input id="job-search" name="q" type="search" aria-describedby="job-search-hint" placeholder="Search by title, code (e.g. ED105), or location (e.g. Hanoi)">
                     </div>
                     <button class="button button-dark" type="submit">Search roles</button>
                 </div>
+                <p id="job-search-hint" class="search-hint">Search by job reference (<code>ED105</code>, <code>UX204</code>), title (<code>developer</code>, <code>design</code>), summary keyword, or location (<code>Hanoi</code>, <code>remote</code>).</p>
             </form>
             <p class="role-link"><a href="jobs_en.php">View all current opportunities <span aria-hidden="true">→</span></a></p>
         </section>

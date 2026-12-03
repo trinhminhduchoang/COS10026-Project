@@ -1,4 +1,4 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
@@ -77,13 +77,14 @@ if ($reqStmt) {
         <label for="jobs-page-search">Search roles from database</label>
         <div class="search-controls">
           <div class="search-input-wrapper">
-            <input id="jobs-page-search" name="q" type="search" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search by title, reference (e.g. ED105), or location...">
+            <input id="jobs-page-search" name="q" type="search" aria-describedby="jobs-search-hint" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search by title, code (e.g. ED105), or location (e.g. Hanoi)...">
           </div>
           <button class="button button-dark" type="submit">Search</button>
           <?php if ($searchQuery !== ''): ?>
             <a class="button" href="jobs_en.php">Reset</a>
           <?php endif; ?>
         </div>
+        <p id="jobs-search-hint" class="search-hint">Search by job reference (<code>ED105</code>, <code>UX204</code>), title (<code>developer</code>, <code>design</code>), summary keyword, or location (<code>Hanoi</code>, <code>remote</code>).</p>
       </form>
     </section>
 

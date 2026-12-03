@@ -1783,6 +1783,22 @@ input, select, textarea {
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.22);
 }
 
+.search-hint {
+  margin: 10px 0 0;
+  font-size: 0.875rem;
+  color: rgba(235, 244, 255, 0.92);
+  line-height: 1.5;
+}
+
+.search-hint code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgb(255, 255, 255);
+  font-family: inherit;
+  font-weight: 600;
+}
+
 /* vi pages: wider nav columns so Vietnamese labels stay on one line */
 html[lang="vi"] .main-nav ul {
   grid-template-columns: 5.5em 6.5em 6em 7.5em;

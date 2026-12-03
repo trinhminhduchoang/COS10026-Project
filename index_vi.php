@@ -1,4 +1,4 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
@@ -77,10 +77,11 @@ include 'header_vi.inc';
                 <div class="search-controls">
                     <div class="search-input-wrapper">
                         <svg class="search-input-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
-                        <input id="job-search" name="q" type="search" placeholder="Thử “lập trình” hoặc “thiết kế”">
+                        <input id="job-search" name="q" type="search" aria-describedby="job-search-hint" placeholder="Tìm theo tên vị trí, mã (VD: ED105) hoặc địa điểm (VD: Hà Nội)">
                     </div>
                     <button class="button button-dark" type="submit">Tìm kiếm</button>
                 </div>
+                <p id="job-search-hint" class="search-hint">Gợi ý: tìm theo mã vị trí (<code>ED105</code>, <code>UX204</code>), chức danh (<code>lập trình</code>, <code>thiết kế</code>), mô tả hoặc địa điểm (<code>Hồ Chí Minh</code>, <code>Hà Nội</code>, <code>từ xa</code>).</p>
             </form>
             <!-- [EDITED] Đổi jobs.html sang jobs_vi.php -->
             <p class="role-link"><a href="jobs_vi.php">Xem tất cả vị trí đang tuyển <span aria-hidden="true">→</span></a></p>

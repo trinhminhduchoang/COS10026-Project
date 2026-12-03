@@ -92,13 +92,14 @@ if ($reqStmt) {
         <label for="jobs-vi-search">Tìm kiếm vị trí từ cơ sở dữ liệu</label>
         <div class="search-controls">
           <div class="search-input-wrapper">
-            <input id="jobs-vi-search" name="q" type="search" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Tìm theo tên vị trí, mã (VD: ED105) hoặc địa điểm...">
+            <input id="jobs-vi-search" name="q" type="search" aria-describedby="jobs-vi-search-hint" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Tìm theo tên vị trí, mã (VD: ED105) hoặc địa điểm (VD: Hà Nội)...">
           </div>
           <button class="button button-dark" type="submit">Tìm kiếm</button>
           <?php if ($searchQuery !== ''): ?>
             <a class="button" href="jobs_vi.php">Đặt lại</a>
           <?php endif; ?>
         </div>
+        <p id="jobs-vi-search-hint" class="search-hint">Gợi ý: tìm theo mã vị trí (<code>ED105</code>, <code>UX204</code>), chức danh (<code>lập trình</code>, <code>thiết kế</code>), mô tả hoặc địa điểm (<code>Hồ Chí Minh</code>, <code>Hà Nội</code>, <code>từ xa</code>).</p>
       </form>
     </section>
 
