@@ -89,7 +89,7 @@ if ($reqStmt) {
     <!-- [ADDED] Thanh tìm kiếm vị trí tuyển dụng từ database -->
     <section class="section roles-section glass-panel blue-panel" aria-label="Tìm kiếm vị trí tuyển dụng" style="margin: 0 auto 28px; padding: 20px;">
       <form class="search-form glass-panel" action="jobs_vi.php" method="get" role="search" style="max-width: 100%; margin: 0;">
-        <label for="jobs-vi-search">Tìm kiếm vị trí từ cơ sở dữ liệu</label>
+        <label for="jobs-vi-search">Tìm kiếm vị trí tuyển dụng</label>
         <div class="search-controls">
           <div class="search-input-wrapper">
             <input id="jobs-vi-search" name="q" type="search" aria-describedby="jobs-vi-search-hint" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Tìm theo tên vị trí, mã (VD: ED105) hoặc địa điểm (VD: Hà Nội)...">

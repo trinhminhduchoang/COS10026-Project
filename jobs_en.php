@@ -74,7 +74,7 @@ if ($reqStmt) {
     <!-- [ADDED] Thanh tìm kiếm việc làm lấy dữ liệu từ MySQL -->
     <section class="section roles-section glass-panel blue-panel" aria-label="Search open roles" style="margin: 0 auto 28px; padding: 20px;">
       <form class="search-form glass-panel" action="jobs_en.php" method="get" role="search" style="max-width: 100%; margin: 0;">
-        <label for="jobs-page-search">Search roles from database</label>
+        <label for="jobs-page-search">Search open roles</label>
         <div class="search-controls">
           <div class="search-input-wrapper">
             <input id="jobs-page-search" name="q" type="search" aria-describedby="jobs-search-hint" value="<?php echo htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8'); ?>" placeholder="Search by title, code (e.g. ED105), or location (e.g. Hanoi)...">
