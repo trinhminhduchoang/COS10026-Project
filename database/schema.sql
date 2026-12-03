@@ -101,6 +101,16 @@ CREATE TABLE IF NOT EXISTS skills (
     UNIQUE KEY uq_skills_code (skill_code)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS skill_translations (
+    skill_id SMALLINT UNSIGNED NOT NULL,
+    locale CHAR(2) NOT NULL,
+    display_name VARCHAR(100) NOT NULL,
+    PRIMARY KEY (skill_id, locale),
+    CONSTRAINT fk_skill_translations_skill
+        FOREIGN KEY (skill_id) REFERENCES skills (skill_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS eoi_skills (
     EOInumber BIGINT UNSIGNED NOT NULL,
     skill_id SMALLINT UNSIGNED NOT NULL,
@@ -129,6 +139,20 @@ CREATE TABLE IF NOT EXISTS team_members (
     UNIQUE KEY uq_team_members_student_id (student_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS team_member_translations (
+    member_id SMALLINT UNSIGNED NOT NULL,
+    locale CHAR(2) NOT NULL,
+    team_role VARCHAR(100) NOT NULL,
+    quote_translation TEXT NOT NULL,
+    dream_job VARCHAR(100) NOT NULL,
+    coding_snack VARCHAR(100) NOT NULL,
+    hometown VARCHAR(100) NOT NULL,
+    PRIMARY KEY (member_id, locale),
+    CONSTRAINT fk_team_member_translations_member
+        FOREIGN KEY (member_id) REFERENCES team_members (member_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS projects (
     project_id SMALLINT UNSIGNED NOT NULL AUTO_INCREMENT,
     project_number TINYINT UNSIGNED NOT NULL,
@@ -148,5 +172,18 @@ CREATE TABLE IF NOT EXISTS member_contributions (
         ON UPDATE CASCADE ON DELETE CASCADE,
     CONSTRAINT fk_contributions_project
         FOREIGN KEY (project_id) REFERENCES projects (project_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS member_contribution_translations (
+    member_id SMALLINT UNSIGNED NOT NULL,
+    project_id SMALLINT UNSIGNED NOT NULL,
+    locale CHAR(2) NOT NULL,
+    contribution_title VARCHAR(150) NOT NULL,
+    contribution_details TEXT NOT NULL,
+    PRIMARY KEY (member_id, project_id, locale),
+    CONSTRAINT fk_contribution_translations_contribution
+        FOREIGN KEY (member_id, project_id)
+        REFERENCES member_contributions (member_id, project_id)
         ON UPDATE CASCADE ON DELETE CASCADE
 ) ENGINE=InnoDB;

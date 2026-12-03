@@ -1,4 +1,4 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
@@ -110,10 +110,12 @@ if ($reqStmt) {
             $resps = $respByJob[$ref] ?? [];
             $essentials = $reqByJob[$ref]['essential'] ?? [];
             $preferables = $reqByJob[$ref]['preferable'] ?? [];
+            $periodLabels = ['year' => 'năm', 'month' => 'tháng', 'week' => 'tuần', 'hour' => 'giờ'];
+            $salaryPeriod = $periodLabels[$job['salary_period']] ?? $job['salary_period'];
             $salaryText = number_format((float)$job['salary_min'], 0, ',', '.') . '–'
                 . number_format((float)$job['salary_max'], 0, ',', '.') . ' '
                 . htmlspecialchars($job['salary_currency']) . '/'
-                . htmlspecialchars($job['salary_period']) . ' + phúc lợi';
+                . htmlspecialchars($salaryPeriod) . ' + phúc lợi';
           ?>
           <article class="job-card glass-panel" aria-labelledby="job-<?php echo htmlspecialchars($ref); ?>-title">
             <header class="job-card-header">

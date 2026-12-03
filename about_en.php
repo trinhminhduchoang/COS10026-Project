@@ -1,10 +1,14 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
     exit();
 }
 $active_page = 'about';
+require_once 'settings.php';
+require_once 'db_helpers.php';
+$teamMembers = fetchTeamMembers($conn, 'en');
+$conn->close();
 include 'header_en.inc';
 ?>
 
@@ -41,34 +45,34 @@ include 'header_en.inc';
         <h2>Everyone brings a different strength.</h2><br>
       </div>
       <dl class="member-list">
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="images/Hoang.jpg" alt="Portrait of Trịnh Minh Đức Hoàng">Member 1 — Trịnh Minh Đức Hoàng (Leader)</dt>
-          <dd class="student-id">Student ID: SWS02219</dd>
-          <dd><strong>Contribution:</strong> Plain layout builder and style designer.</dd>
-          <dd><strong>First-language quote:</strong> <q lang="es">Một bậc thầy chân chính là một học đồ vĩnh cửu.</q></dd>
-          <dd><strong>English translation:</strong> A true master is an eternal student.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="images/Nhat.png" alt="Portrait of Lê Minh Nhật">Member 2 — Lê Minh Nhật</dt>
-          <dd class="student-id">Student ID: SWS02419</dd>
-          <dd><strong>Contribution:</strong> Visual effects and Main Page designer.</dd>
-          <dd><strong>First-language quote:</strong> <q lang="vi">Có làm thì mới có ăn.</q></dd>
-          <dd><strong>English translation:</strong> No sweet without some sweat.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="images/Kha.jpg" alt="Portrait of Huỳnh Lê Minh Kha">Member 3 — Huỳnh Lê Minh Kha</dt>
-          <dd class="student-id">Student ID: SWS02179</dd>
-          <dd><strong>Contribution:</strong> Apply page designer.</dd>
-          <dd><strong>First-language quote:</strong> <q lang="vi">Suy nghĩ trước khi hành động. Nhưng đừng suy nghĩ quá lâu rồi không hành động.</q></dd>
-          <dd><strong>English translation:</strong> Think before you act. But don't think so long that you never act.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="images/Triet.jpg" alt="Portrait of Huỳnh Phan Minh Triết">Member 4 — Huỳnh Phan Minh Triết</dt>
-          <dd class="student-id">Student ID: SWS02372</dd>
-          <dd><strong>Contribution:</strong> Additional functions worker and About page designer.</dd>
-          <dd><strong>First-language quote:</strong> <q lang="it">Áp lực tạo nên kim cương.</q></dd>
-          <dd><strong>English translation:</strong> Pressure makes diamonds.</dd>
-        </div>
+        <?php if (!empty($teamMembers)): ?>
+          <?php foreach ($teamMembers as $index => $member): ?>
+            <?php
+              $memberNum = $index + 1;
+              $fullName = $member['full_name'];
+              $isLeader = strtolower($member['base_team_role']) === 'leader';
+              $roleSuffix = $isLeader ? ' (' . $member['team_role'] . ')' : '';
+              $contributions = $member['contributions'];
+            ?>
+            <div class="member-entry glass-panel">
+              <dt><img class="member-photo" src="<?php echo htmlspecialchars($member['photo_path'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars('Portrait of ' . $fullName, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars("Member {$memberNum} — {$fullName}{$roleSuffix}", ENT_QUOTES, 'UTF-8'); ?></dt>
+              <dd class="student-id">Student ID: <?php echo htmlspecialchars($member['student_id'], ENT_QUOTES, 'UTF-8'); ?></dd>
+              <?php if (count($contributions) === 1): ?>
+                <dd><strong>Contribution:</strong> <?php echo htmlspecialchars($contributions[0]['contribution_details'], ENT_QUOTES, 'UTF-8'); ?></dd>
+              <?php elseif (count($contributions) > 1): ?>
+                <?php foreach ($contributions as $contrib): ?>
+                  <dd><strong><?php echo htmlspecialchars($contrib['project_name'], ENT_QUOTES, 'UTF-8'); ?> contribution:</strong> <?php echo htmlspecialchars($contrib['contribution_details'], ENT_QUOTES, 'UTF-8'); ?></dd>
+                <?php endforeach; ?>
+              <?php endif; ?>
+              <dd><strong>First-language quote:</strong> <q lang="<?php echo htmlspecialchars($member['quote_language'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($member['quote_text'], ENT_QUOTES, 'UTF-8'); ?></q></dd>
+              <dd><strong>English translation:</strong> <?php echo htmlspecialchars($member['quote_translation'], ENT_QUOTES, 'UTF-8'); ?></dd>
+            </div>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="member-entry glass-panel">
+            <dd>Team member records are not available right now.</dd>
+          </div>
+        <?php endif; ?>
       </dl>
     </section>
 
@@ -84,10 +88,19 @@ include 'header_en.inc';
             <tr><th scope="col">Team member</th><th scope="col">Dream job</th><th scope="col">Coding snack</th><th scope="col">Hometown</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">Member 1 — Trịnh Minh Đức Hoàng</th><td>Lawyer</td><td>Cheeseballs</td><td>Ho Chi Minh City</td></tr>
-            <tr><th scope="row">Member 2 — Lê Minh Nhật</th><td>Software Developer</td><td>Potato Chips</td><td>Ho Chi Minh City</td></tr>
-            <tr><th scope="row">Member 3 — Huỳnh Lê Minh Kha</th><td>Software Developer</td><td>Tiramisu</td><td>Ho Chi Minh City</td></tr>
-            <tr><th scope="row">Member 4 — Huỳnh Phan Minh Triết</th><td>Cyber Security</td><td>Cookies</td><td>Ho Chi Minh City</td></tr>
+            <?php if (!empty($teamMembers)): ?>
+              <?php foreach ($teamMembers as $index => $member): ?>
+                <?php $memberNum = $index + 1; ?>
+                <tr>
+                  <th scope="row"><?php echo htmlspecialchars("Member {$memberNum} — {$member['full_name']}", ENT_QUOTES, 'UTF-8'); ?></th>
+                  <td><?php echo htmlspecialchars($member['dream_job'], ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td><?php echo htmlspecialchars($member['coding_snack'], ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td><?php echo htmlspecialchars($member['hometown'], ENT_QUOTES, 'UTF-8'); ?></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <tr><td colspan="4">No team member fun facts found.</td></tr>
+            <?php endif; ?>
           </tbody>
         </table>
       </div>

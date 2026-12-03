@@ -1827,3 +1827,129 @@ html[lang="vi"] .main-nav ul:has(> li:nth-child(4) > a:hover, > li:nth-child(4) 
   left: 18em;
   width: 7.5em;
 }
+
+/* process_eoi.php & apply form alerts: styled status cards */
+.eoi-status-card {
+  max-width: 720px;
+  margin: 20px auto;
+  padding: clamp(24px, 4vw, 40px);
+  border-radius: 24px;
+}
+
+.eoi-status-card.eoi-status-success {
+  border-top: 4px solid #176d56;
+}
+
+.eoi-status-card.eoi-status-error {
+  border-top: 4px solid #c93b3b;
+}
+
+.eoi-status-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.eoi-badge-success {
+  color: #125845;
+  background: rgba(23, 109, 86, 0.14);
+  border: 1px solid rgba(23, 109, 86, 0.32);
+}
+
+.eoi-badge-error {
+  color: #9e1c28;
+  background: rgba(201, 59, 59, 0.14);
+  border: 1px solid rgba(201, 59, 59, 0.34);
+}
+
+.eoi-status-card .eyebrow {
+  margin: 0 0 6px;
+}
+
+.eoi-status-card h1 {
+  margin: 0 0 12px;
+  font-size: clamp(1.65rem, 3.2vw, 2.25rem);
+  color: rgb(17, 52, 100);
+}
+
+.eoi-status-lead {
+  margin: 0 0 18px;
+  color: rgb(61, 79, 98);
+  font-size: 1.05rem;
+}
+
+.eoi-ref-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 6px;
+  padding: 16px 20px;
+  border: 1px solid rgba(29, 95, 210, 0.24);
+  border-radius: 14px;
+  background: rgba(235, 245, 255, 0.72);
+}
+
+.eoi-ref-label {
+  color: rgb(46, 70, 102);
+  font-weight: 600;
+}
+
+.eoi-ref-number {
+  font-size: 1.45rem;
+  color: rgb(17, 52, 100);
+  letter-spacing: 0.02em;
+}
+
+.eoi-error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eoi-error-list li {
+  padding: 11px 15px;
+  border: 1px solid rgba(201, 59, 59, 0.24);
+  border-left: 4px solid #c93b3b;
+  border-radius: 10px;
+  color: #7d1721;
+  background: rgba(255, 245, 245, 0.78);
+  font-weight: 500;
+}
+
+.eoi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.alert-error {
+  width: min(1000px, 92%);
+  margin: 20px auto 0;
+  padding: 16px 20px;
+  border: 1px solid rgba(201, 59, 59, 0.35);
+  border-left: 4px solid #c93b3b;
+  border-radius: 14px;
+  color: #7d1721;
+  background: rgba(255, 242, 242, 0.88);
+}
+
+.alert-error h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.alert-error ul {
+  margin: 0;
+  padding-left: 20px;
+}

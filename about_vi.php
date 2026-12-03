@@ -1,10 +1,14 @@
-﻿<?php 
+<?php 
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
     exit();
 }
 $active_page = 'about';
+require_once 'settings.php';
+require_once 'db_helpers.php';
+$teamMembers = fetchTeamMembers($conn, 'vi');
+$conn->close();
 include 'header_vi.inc';
 ?>
 
@@ -41,34 +45,34 @@ include 'header_vi.inc';
         <h2>Mỗi người mang đến một thế mạnh riêng.</h2><br>
       </div>
       <dl class="member-list">
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="./images/Hoang.jpg" alt="Chân dung Trịnh Minh Đức Hoàng">Thành viên 1 — Trịnh Minh Đức Hoàng (Trưởng nhóm)</dt>
-          <dd class="student-id">Mã sinh viên: SWS02219</dd>
-          <dd><strong>Đóng góp:</strong> Xây dựng bố cục và thiết kế giao diện.</dd>
-          <dd><strong>Câu nói yêu thích:</strong> <q lang="vi">Một bậc thầy chân chính là một học đồ vĩnh cửu.</q></dd>
-          <dd><strong>Dịch nghĩa:</strong> Bậc thầy thực thụ luôn là người học hỏi.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="./images/Nhat.png" alt="Chân dung Lê Minh Nhật">Thành viên 2 — Lê Minh Nhật</dt>
-          <dd class="student-id">Mã sinh viên: SWS02419</dd>
-          <dd><strong>Đóng góp:</strong> Hiệu ứng hình ảnh và thiết kế trang chủ.</dd>
-          <dd><strong>Câu nói yêu thích:</strong> <q lang="vi">Có làm thì mới có ăn.</q></dd>
-          <dd><strong>Dịch nghĩa:</strong> Có làm thì mới có thành quả.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="./images/Kha.jpg" alt="Chân dung Huỳnh Lê Minh Kha">Thành viên 3 — Huỳnh Lê Minh Kha</dt>
-          <dd class="student-id">Mã sinh viên: SWS02179</dd>
-          <dd><strong>Đóng góp:</strong> Thiết kế trang ứng tuyển.</dd>
-          <dd><strong>Câu nói yêu thích:</strong> <q lang="vi">Suy nghĩ trước khi hành động. Nhưng đừng suy nghĩ quá lâu rồi không hành động.</q></dd>
-          <dd><strong>Dịch nghĩa:</strong> Hãy suy nghĩ trước khi làm, nhưng đừng chần chừ đến mức không bắt đầu.</dd>
-        </div>
-        <div class="member-entry glass-panel">
-          <dt><img class="member-photo" src="./images/Triet.jpg" alt="Chân dung Huỳnh Phan Minh Triết">Thành viên 4 — Huỳnh Phan Minh Triết</dt>
-          <dd class="student-id">Mã sinh viên: SWS02372</dd>
-          <dd><strong>Đóng góp:</strong> Phát triển tính năng bổ sung và thiết kế trang giới thiệu nhóm.</dd>
-          <dd><strong>Câu nói yêu thích:</strong> <q lang="vi">Áp lực tạo nên kim cương.</q></dd>
-          <dd><strong>Dịch nghĩa:</strong> Áp lực có thể tạo nên điều quý giá.</dd>
-        </div>
+        <?php if (!empty($teamMembers)): ?>
+          <?php foreach ($teamMembers as $index => $member): ?>
+            <?php
+              $memberNum = $index + 1;
+              $fullName = $member['full_name'];
+              $isLeader = strtolower($member['base_team_role']) === 'leader';
+              $roleSuffix = $isLeader ? ' (' . $member['team_role'] . ')' : '';
+              $contributions = $member['contributions'];
+            ?>
+            <div class="member-entry glass-panel">
+              <dt><img class="member-photo" src="<?php echo htmlspecialchars($member['photo_path'], ENT_QUOTES, 'UTF-8'); ?>" alt="<?php echo htmlspecialchars('Chân dung ' . $fullName, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars("Thành viên {$memberNum} — {$fullName}{$roleSuffix}", ENT_QUOTES, 'UTF-8'); ?></dt>
+              <dd class="student-id">Mã sinh viên: <?php echo htmlspecialchars($member['student_id'], ENT_QUOTES, 'UTF-8'); ?></dd>
+              <?php if (count($contributions) === 1): ?>
+                <dd><strong>Đóng góp:</strong> <?php echo htmlspecialchars($contributions[0]['contribution_details'], ENT_QUOTES, 'UTF-8'); ?></dd>
+              <?php elseif (count($contributions) > 1): ?>
+                <?php foreach ($contributions as $contrib): ?>
+                  <dd><strong>Đóng góp (<?php echo htmlspecialchars($contrib['project_name'], ENT_QUOTES, 'UTF-8'); ?>):</strong> <?php echo htmlspecialchars($contrib['contribution_details'], ENT_QUOTES, 'UTF-8'); ?></dd>
+                <?php endforeach; ?>
+              <?php endif; ?>
+              <dd><strong>Câu nói yêu thích:</strong> <q lang="<?php echo htmlspecialchars($member['quote_language'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($member['quote_text'], ENT_QUOTES, 'UTF-8'); ?></q></dd>
+              <dd><strong>Dịch nghĩa:</strong> <?php echo htmlspecialchars($member['quote_translation'], ENT_QUOTES, 'UTF-8'); ?></dd>
+            </div>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <div class="member-entry glass-panel">
+            <dd>Hiện chưa có dữ liệu thành viên nhóm.</dd>
+          </div>
+        <?php endif; ?>
       </dl>
     </section>
 
@@ -82,10 +86,19 @@ include 'header_vi.inc';
           <caption>Thông tin vui về Quadro Techies</caption>
           <thead><tr><th scope="col">Thành viên</th><th scope="col">Nghề nghiệp mơ ước</th><th scope="col">Đồ ăn khi lập trình</th><th scope="col">Quê quán</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Thành viên 1 — Trịnh Minh Đức Hoàng</th><td>Luật sư</td><td>Bánh phô mai</td><td>TP. Hồ Chí Minh</td></tr>
-            <tr><th scope="row">Thành viên 2 — Lê Minh Nhật</th><td>Lập trình viên phần mềm</td><td>Khoai tây chiên</td><td>TP. Hồ Chí Minh</td></tr>
-            <tr><th scope="row">Thành viên 3 — Huỳnh Lê Minh Kha</th><td>Lập trình viên phần mềm</td><td>Tiramisu</td><td>TP. Hồ Chí Minh</td></tr>
-            <tr><th scope="row">Thành viên 4 — Huỳnh Phan Minh Triết</th><td>An ninh mạng</td><td>Bánh quy</td><td>TP. Hồ Chí Minh</td></tr>
+            <?php if (!empty($teamMembers)): ?>
+              <?php foreach ($teamMembers as $index => $member): ?>
+                <?php $memberNum = $index + 1; ?>
+                <tr>
+                  <th scope="row"><?php echo htmlspecialchars("Thành viên {$memberNum} — {$member['full_name']}", ENT_QUOTES, 'UTF-8'); ?></th>
+                  <td><?php echo htmlspecialchars($member['dream_job'], ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td><?php echo htmlspecialchars($member['coding_snack'], ENT_QUOTES, 'UTF-8'); ?></td>
+                  <td><?php echo htmlspecialchars($member['hometown'], ENT_QUOTES, 'UTF-8'); ?></td>
+                </tr>
+              <?php endforeach; ?>
+            <?php else: ?>
+              <tr><td colspan="4">Không tìm thấy thông tin thành viên.</td></tr>
+            <?php endif; ?>
           </tbody>
         </table>
       </div>

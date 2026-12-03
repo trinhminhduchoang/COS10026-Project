@@ -2,6 +2,18 @@
 session_start();
 require_once "settings.php";
 require_once "security.php";
+require_once "db_helpers.php";
+
+/**
+ * Render an EOI status response wrapped in the shared site layout.
+ */
+function renderEoiPage(string $contentHtml): void
+{
+    $active_page = 'apply';
+    include 'header_en.inc';
+    echo '<main id="main" class="page-main">' . $contentHtml . '</main>';
+    include 'footer_en.inc';
+}
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") { //k phải post thì đẩy về lại apply
     header("Location: apply_en.php");
@@ -58,14 +70,7 @@ $phone         = $readPostString('phone');
 $otherSkills   = $readPostString('otherSkills');
 
 $errors = [];
-$allowedSkills = [
-    'web-development',
-    'accessible-design',
-    'learning-design',
-    'user-research',
-    'content-writing',
-    'project-management'
-];
+$allowedSkills = array_column(fetchSkills($conn, 'en'), 'skill_code');
 $skillsArr = [];
 if (isset($_POST['skills'])) {
     if (!is_array($_POST['skills'])) {
@@ -176,12 +181,25 @@ if (isset($_FILES['cv']) && $_FILES['cv']['error'] !== UPLOAD_ERR_NO_FILE) {
 if (!empty($errors)) {
     $_SESSION['eoi_errors'] = $errors; // [ADDED] Lưu lỗi vào session để apply_en.php hiển thị đồng bộ
     $_SESSION['eoi_old'] = $_POST; // [ADDED] Lưu lại dữ liệu người dùng đã nhập
-    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Error</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
-    echo "<h2>Please fix the following fields:</h2><ul>";
+    $conn->close();
+
+    $errorItemsHtml = '';
     foreach ($errors as $error) {
-        echo "<li>" . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . "</li>";
+        $errorItemsHtml .= '<li>' . htmlspecialchars($error, ENT_QUOTES, 'UTF-8') . '</li>';
     }
-    echo "</ul><p><a href='apply_en.php'>← Go back and fix</a></p></body></html>";
+
+    $contentHtml = '<section class="eoi-status-card eoi-status-error glass-panel" aria-labelledby="eoi-error-heading">'
+        . '<span class="eoi-status-badge eoi-badge-error">Submission Incomplete</span>'
+        . '<p class="eyebrow">Application Review</p>'
+        . '<h1 id="eoi-error-heading">Please fix the following fields:</h1>'
+        . '<p class="eoi-status-lead">Please review the issues below and update your application before submitting again.</p>'
+        . '<ul class="eoi-error-list">' . $errorItemsHtml . '</ul>'
+        . '<div class="eoi-actions">'
+        . '<a class="button button-primary" href="apply_en.php">&#8592; Go back and fix</a>'
+        . '</div>'
+        . '</section>';
+
+    renderEoiPage($contentHtml);
     exit();
 }
 
@@ -250,17 +268,27 @@ foreach ($skillsArr as $skillCode) {
 
 if ($conn->commit()) {
     $isManager = isset($_SESSION['user_id']) && (($_SESSION['role'] ?? '') === 'manager');
-    $linksHtml = "<a href='index_en.php'>Return to Home</a>";
+    $actionsHtml = '<a class="button button-primary" href="index_en.php">Return to Home</a>';
     if ($isManager) {
-        $linksHtml .= " | <a href='manage.php'>Manage Applications</a>";
+        $actionsHtml .= '<a class="button button-dark" href="manage.php">Manage Applications</a>';
     }
 
-    echo "<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Application Submitted</title></head><body style='font-family: Arial, sans-serif; padding: 30px;'>";
-    echo "<h2>Application Submitted Successfully!</h2>";
-    echo "<p>Thank you, <strong>" . htmlspecialchars($firstName . " " . $lastName) . "</strong>.</p>";
-    echo "<p>Your EOI Reference Number is: <strong>#" . (int)$eoiNumber . "</strong></p>";
-    echo "<p>" . $linksHtml . "</p>";
-    echo "</body></html>";
+    $fullName = htmlspecialchars($firstName . ' ' . $lastName, ENT_QUOTES, 'UTF-8');
+    $refNum = (int)$eoiNumber;
+
+    $contentHtml = '<section class="eoi-status-card eoi-status-success glass-panel" aria-labelledby="eoi-success-heading">'
+        . '<span class="eoi-status-badge eoi-badge-success">Application Received</span>'
+        . '<p class="eyebrow">Expression of Interest</p>'
+        . '<h1 id="eoi-success-heading">Application Submitted Successfully!</h1>'
+        . '<p class="eoi-status-lead">Thank you, <strong>' . $fullName . '</strong>. Your application has been saved.</p>'
+        . '<div class="eoi-ref-box">'
+        . '<span class="eoi-ref-label">Your EOI Reference Number is:</span>'
+        . '<strong class="eoi-ref-number">#' . $refNum . '</strong>'
+        . '</div>'
+        . '<div class="eoi-actions">' . $actionsHtml . '</div>'
+        . '</section>';
+
+    renderEoiPage($contentHtml);
 } else {
     $conn->rollback();
     $_SESSION['eoi_errors'] = ['submit' => 'Your application could not be completed. Please try again.'];

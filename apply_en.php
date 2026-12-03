@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 session_start();
 if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
     header("Location: login.php");
@@ -7,6 +7,13 @@ if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
 
 $active_page = 'apply';
 require_once 'security.php';
+require_once 'settings.php';
+require_once 'db_helpers.php';
+
+$skillsList = fetchSkills($conn, 'en');
+$activeJobs = fetchActiveJobReferences($conn, 'en');
+$conn->close();
+
 include 'header_en.inc';
 
 $eoiErrors = $_SESSION['eoi_errors'] ?? [];
@@ -35,7 +42,12 @@ if (!empty($eoiErrors)) {
             <legend>Role and contact details</legend>
             <div class="form-grid">
                 <div class="form-field reference-field">
-                    <input class="form-input" id="job-reference" name="jobReference" type="text" autocomplete="off" placeholder=" " value="<?php echo htmlspecialchars($eoiOld['jobReference'] ?? ($_GET['ref'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                    <input class="form-input" id="job-reference" name="jobReference" type="text" list="active-job-refs" autocomplete="off" placeholder=" " value="<?php echo htmlspecialchars($eoiOld['jobReference'] ?? ($_GET['ref'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                    <datalist id="active-job-refs">
+                        <?php foreach ($activeJobs as $activeJob): ?>
+                            <option value="<?php echo htmlspecialchars($activeJob['job_reference'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($activeJob['title'], ENT_QUOTES, 'UTF-8'); ?></option>
+                        <?php endforeach; ?>
+                    </datalist>
                     <label class="form-label" for="job-reference">
                         <span class="form-label-char" style="--index: 0">J</span>
                         <span class="form-label-char" style="--index: 1">o</span>
@@ -242,12 +254,18 @@ if (!empty($eoiErrors)) {
             <legend>Skills and experience</legend>
             <p class="field-hint">Select any skills that apply.</p>
             <div class="skill-grid">
-                <label for="web"><input type="checkbox" id="web" name="skills[]" value="web-development" <?php echo (isset($eoiOld['skills']) && in_array('web-development', $eoiOld['skills'])) ? 'checked' : ''; ?>>Web Development</label>
-                <label for="access-des"><input type="checkbox" id="access-des" name="skills[]" value="accessible-design" <?php echo (isset($eoiOld['skills']) && in_array('accessible-design', $eoiOld['skills'])) ? 'checked' : ''; ?>>Accessible Design</label>
-                <label for="learn-des"><input type="checkbox" id="learn-des" name="skills[]" value="learning-design" <?php echo (isset($eoiOld['skills']) && in_array('learning-design', $eoiOld['skills'])) ? 'checked' : ''; ?>>Learning Design</label>
-                <label for="user"><input type="checkbox" id="user" name="skills[]" value="user-research" <?php echo (isset($eoiOld['skills']) && in_array('user-research', $eoiOld['skills'])) ? 'checked' : ''; ?>>User Research</label>
-                <label for="content"><input type="checkbox" id="content" name="skills[]" value="content-writing" <?php echo (isset($eoiOld['skills']) && in_array('content-writing', $eoiOld['skills'])) ? 'checked' : ''; ?>>Content writing</label>
-                <label for="project"><input type="checkbox" id="project" name="skills[]" value="project-management" <?php echo (isset($eoiOld['skills']) && in_array('project-management', $eoiOld['skills'])) ? 'checked' : ''; ?>>Project Management</label>
+                <?php if (!empty($skillsList)): ?>
+                    <?php foreach ($skillsList as $skill): ?>
+                        <?php
+                          $skillCode = $skill['skill_code'];
+                          $skillIdAttr = 'skill-' . preg_replace('/[^a-zA-Z0-9_-]/', '-', $skillCode);
+                          $isChecked = isset($eoiOld['skills']) && is_array($eoiOld['skills']) && in_array($skillCode, $eoiOld['skills'], true);
+                        ?>
+                        <label for="<?php echo htmlspecialchars($skillIdAttr, ENT_QUOTES, 'UTF-8'); ?>"><input type="checkbox" id="<?php echo htmlspecialchars($skillIdAttr, ENT_QUOTES, 'UTF-8'); ?>" name="skills[]" value="<?php echo htmlspecialchars($skillCode, ENT_QUOTES, 'UTF-8'); ?>" <?php echo $isChecked ? 'checked' : ''; ?>><?php echo htmlspecialchars($skill['display_name'], ENT_QUOTES, 'UTF-8'); ?></label>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <p class="field-hint">No skills are currently available.</p>
+                <?php endif; ?>
             </div>
 
             <div class="form-field">

@@ -6,6 +6,13 @@ if (!isset($_SESSION['user_id']) && empty($_SESSION['guest_mode'])) {
 }
 $active_page = 'apply';
 require_once 'security.php';
+require_once 'settings.php';
+require_once 'db_helpers.php';
+
+$skillsList = fetchSkills($conn, 'vi');
+$activeJobs = fetchActiveJobReferences($conn, 'vi');
+$conn->close();
+
 include 'header_vi.inc';
 ?>
   <main id="main" class="page-main">
@@ -22,7 +29,12 @@ include 'header_vi.inc';
         <div class="form-grid">
 
           <div class="form-field reference-field">
-            <input class="form-input" id="job-reference" name="jobReference" type="text" autocomplete="off" placeholder=" " value="<?php echo htmlspecialchars($_GET['ref'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+            <input class="form-input" id="job-reference" name="jobReference" type="text" list="active-job-refs" autocomplete="off" placeholder=" " value="<?php echo htmlspecialchars($_GET['ref'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+            <datalist id="active-job-refs">
+              <?php foreach ($activeJobs as $activeJob): ?>
+                <option value="<?php echo htmlspecialchars($activeJob['job_reference'], ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($activeJob['title'], ENT_QUOTES, 'UTF-8'); ?></option>
+              <?php endforeach; ?>
+            </datalist>
             <label class="form-label" for="job-reference">
               <span class="form-label-char" style="--index: 0">M</span>
               <span class="form-label-char" style="--index: 1">ã</span>
@@ -210,12 +222,17 @@ include 'header_vi.inc';
         <p class="field-hint">Chọn những kỹ năng phù hợp với bạn.</p>
         <!-- [EDITED] Thêm [] vào name="skills[]" để gửi mảng nhiều kỹ năng về process_eoi.php -->
         <div class="skill-grid">
-          <label for="web"><input type="checkbox" id="web" name="skills[]" value="web-development">Phát triển web</label>
-          <label for="access-des"><input type="checkbox" id="access-des" name="skills[]" value="accessible-design">Thiết kế dễ tiếp cận</label>
-          <label for="learn-des"><input type="checkbox" id="learn-des" name="skills[]" value="learning-design">Thiết kế học tập</label>
-          <label for="user"><input type="checkbox" id="user" name="skills[]" value="user-research">Nghiên cứu người dùng</label>
-          <label for="content"><input type="checkbox" id="content" name="skills[]" value="content-writing">Viết nội dung</label>
-          <label for="project"><input type="checkbox" id="project" name="skills[]" value="project-management">Quản lý dự án</label>
+          <?php if (!empty($skillsList)): ?>
+            <?php foreach ($skillsList as $skill): ?>
+              <?php
+                $skillCode = $skill['skill_code'];
+                $skillIdAttr = 'skill-' . preg_replace('/[^a-zA-Z0-9_-]/', '-', $skillCode);
+              ?>
+              <label for="<?php echo htmlspecialchars($skillIdAttr, ENT_QUOTES, 'UTF-8'); ?>"><input type="checkbox" id="<?php echo htmlspecialchars($skillIdAttr, ENT_QUOTES, 'UTF-8'); ?>" name="skills[]" value="<?php echo htmlspecialchars($skillCode, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($skill['display_name'], ENT_QUOTES, 'UTF-8'); ?></label>
+            <?php endforeach; ?>
+          <?php else: ?>
+            <p class="field-hint">Hiện chưa có danh sách kỹ năng.</p>
+          <?php endif; ?>
         </div>
         <div class="form-field">
           <label for="other-skills">Kỹ năng hoặc thông tin khác (không bắt buộc)</label>
